@@ -6,7 +6,7 @@
 import { SEVERITY_META, CONFIDENCE_META, STATUS_STEPS } from '../data/seedData.js?v=5';
 
 // Reference date matching the Dec 2026 report context
-export const REFERENCE_DATE = new Date();
+export const REFERENCE_DATE = new Date('2026-12-07T15:40:00+07:00');
 
 export function escapeHtml(str) {
   if (str === null || str === undefined) return '';
@@ -16,6 +16,24 @@ export function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/**
+ * Safely highlight critical numbers, toxic metals, and red-flag phrases inside already-escaped text.
+ */
+export function highlightImportantText(rawText) {
+  let html = escapeHtml(rawText);
+  // Highlight critical toxic measurements & large tonnage figures
+  html = html.replace(
+    /((?:≥|&gt;|~)?[\d,]+(?:\.\d+)?\s*(?:ppm|mg\/kg|mg\/L|µg\/dL|ตัน|เท่า|ไร่|เมตร|ล้านบาท))/g,
+    '<mark class="hl-num">$1</mark>'
+  );
+  // Highlight key red-flag phrases from the report
+  html = html.replace(
+    /(ขี้ไก่ผสมกากอุตสาหกรรม|ดินปนเศษสายไฟบดละเอียด|ดินแจกฟรี|ยังไม่ได้เก็บกวาด|หลุมขุดฝังกลบ|บ่อฝังกลบไม่ได้มาตรฐาน|สายไฟฝังดิน|ปิดไม่มีกำหนด|เกินมาตรฐาน)/g,
+    '<mark class="hl-key">$1</mark>'
+  );
+  return html;
 }
 
 export function isPinStale(pin) {

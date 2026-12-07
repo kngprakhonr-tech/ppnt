@@ -11,6 +11,8 @@ import {
 } from '../data/seedData.js?v=5';
 import {
   escapeHtml,
+  highlightImportantText,
+  getPinPreviewImage,
   isPinStale,
   getSeverityMeta,
   getConfidenceMeta,
@@ -22,13 +24,12 @@ import {
   showToast,
   exportOpenDataCsv,
   exportOpenDataJson
-} from './utils.js?v=5';
+} from './utils.js?v=8';
 import { EWasteMap, MONO_TILE_URL } from './map.js?v=5';
-import { openPinDetailModal } from './modals.js?v=5';
+import { openPinDetailModal, renderWatchPage } from './modals.js?v=11';
 import { renderRankingContent, renderHealthView, renderAdminView } from './views.js?v=5';
 
-let adminToken = '';
-let pendingSave = Promise.resolve();
+const STORAGE_KEY = 'ewaste_watch_th_state_v1';
 
 const state = {
   pins: [],
@@ -37,6 +38,11 @@ const state = {
   votedIds: [],
   activeView: 'dashboard',
   activeRankTab: 'provinces',
+  feedFilter: {
+    chip: 'all',
+    search: '',
+    sort: 'severity'
+  },
   filters: {
     search: '',
     province: 'all',
@@ -59,45 +65,50 @@ let deviceGpsCoords = null;
 let uploadedWidePhoto = null;
 let uploadedClosePhoto = null;
 
-function todayISO() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(new Date()).reduce((result, part) => ({ ...result, [part.type]: part.value }), {});
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-function todayThai() {
-  return new Intl.DateTimeFormat('th-TH', {
-    timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric'
-  }).format(new Date());
-}
-
-async function loadState() {
-  const response = await fetch('/api/state');
-  if (!response.ok) throw new Error('เชื่อมต่อฐานข้อมูลไม่ได้');
-  const data = await response.json();
-  state.pins = data.pins;
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.pins) && parsed.pins.length > 0) {
+        state.pins = parsed.pins;
+        state.pendingQueue = Array.isArray(parsed.pendingQueue) ? parsed.pendingQueue : [];
+        state.auditLog = Array.isArray(parsed.auditLog) ? parsed.auditLog : [];
+        state.votedIds = Array.isArray(parsed.votedIds) ? parsed.votedIds : [];
+        return;
+      }
+    }
+  } catch {
+    // Fallback
+  }
+  state.pins = SEED_PINS.map((p) => ({ ...p }));
   state.pendingQueue = [];
-  state.auditLog = [];
-  try { state.votedIds = JSON.parse(localStorage.getItem('ppnt_voted_ids') || '[]'); } catch { state.votedIds = []; }
+  state.auditLog = [
+    {
+      actor: 'ระบบ',
+      action: 'นำเข้าจุดตั้งต้น',
+      pinId: 'EW-2026-001..036',
+      detail: 'นำเข้า 36 จุดจากรายงานวันที่ 5 ธ.ค. 2026 พร้อมผูกตำบล-อำเภอ-จังหวัด',
+      time: '5 ธ.ค. 69'
+    }
+  ];
+  state.votedIds = [];
 }
 
 function saveState() {
-  const document = JSON.stringify({ pins: state.pins, pendingQueue: state.pendingQueue, auditLog: state.auditLog });
-  pendingSave = pendingSave.then(async () => {
-    const response = await fetch('/api/state', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...(adminToken ? { 'X-Admin-Token': adminToken } : {}) },
-      body: document
-    });
-    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'บันทึกข้อมูลไม่สำเร็จ');
-    if (!adminToken) {
-      const saved = await response.json();
-      state.pins = saved.pins;
-      state.pendingQueue = [];
-      refreshDashboard();
-    }
-  }).catch((err) => showToast(err.message || 'บันทึกข้อมูลไม่สำเร็จ'));
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        pins: state.pins,
+        pendingQueue: state.pendingQueue,
+        auditLog: state.auditLog,
+        votedIds: state.votedIds
+      })
+    );
+  } catch {
+    // Ignore quota overflow
+  }
 }
 
 function addAudit(actor, action, pinId, detail) {
@@ -109,24 +120,6 @@ function addAudit(actor, action, pinId, detail) {
     time: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
   });
   saveState();
-}
-
-async function enterAdmin() {
-  if (!adminToken) {
-    adminToken = window.prompt('ใส่รหัสผู้ดูแลระบบที่ตั้งไว้ใน PPNT_ADMIN_TOKEN') || '';
-  }
-  if (!adminToken) return;
-  const response = await fetch('/api/admin/state', { headers: { 'X-Admin-Token': adminToken } });
-  if (!response.ok) {
-    adminToken = '';
-    showToast('เข้าสู่พื้นที่ผู้ดูแลไม่ได้ ตรวจสอบรหัส PPNT_ADMIN_TOKEN');
-    return;
-  }
-  const data = await response.json();
-  state.pins = data.pins;
-  state.pendingQueue = data.pendingQueue || [];
-  state.auditLog = data.auditLog || [];
-  renderAdminView(state, adminCallbacks);
 }
 
 function getFilteredPins() {
@@ -202,110 +195,65 @@ function renderCardsGrid(filteredPins) {
   if (!grid) return;
 
   if (countText) {
-    countText.textContent = `แสดง ${filteredPins.length} จาก ${state.pins.length} จุด`;
+    countText.textContent = `${filteredPins.length} จาก ${state.pins.length} จุด`;
   }
 
-  const promoCardHtml = `
-    <article class="promo-line-card">
-      <div>
-        <span class="promo-badge">LINE OA · เว็บไซต์ · Anti-SLAPP</span>
-        <h3>แจ้งจุดต้องสงสัยขยะอิเล็กทรอนิกส์ เพื่อดินและน้ำที่ปลอดภัย</h3>
-        <p>ลดช่องว่างระหว่าง 18 จุดของรัฐ กับ 67 จุดของชุมชน ส่งต่อข้อมูลเข้า Traffy Fondue และสายด่วน 1650 ได้โดยตรง</p>
-        <ul class="promo-steps">
-          <li><span class="step-num">1</span> ถ่ายรูปมุมกว้างและระยะใกล้ (ระบบลบ EXIF อัตโนมัติ)</li>
-          <li><span class="step-num">2</span> ตอบคำถามคัดกรอง "ดิน/ปุ๋ยแจกฟรี"</li>
-          <li><span class="step-num">3</span> ปัดพิกัดสาธารณะ ~150 ม. เพื่อคุ้มครองผู้แจ้ง</li>
-          <li><span class="step-num">4</span> ส่งต่อ Traffy Fondue / 1650 หรือพิมพ์ชุดหลักฐาน PDF</li>
-        </ul>
-      </div>
-      <div class="promo-cta-row">
-        <button class="promo-btn-green" id="promoOpenReportBtn">แจ้งจุดต้องสงสัย</button>
-        <button class="promo-btn-ghost" id="promoOpenLineGuideBtn">ช่องทางรัฐ / LINE</button>
-      </div>
-    </article>
-  `;
+  if (!filteredPins.length) {
+    grid.innerHTML = `<div style="padding:28px 20px;text-align:center;color:#4D6243;font-size:15px;">
+      ไม่พบจุดเฝ้าระวังที่ตรงกับเงื่อนไขการค้นหา ลองกด "ล้างตัวกรอง"
+    </div>`;
+    return;
+  }
 
-  const pinCardsHtml = filteredPins
+  grid.innerHTML = filteredPins
     .map((pin) => {
       const sev = getSeverityMeta(pin.severity);
       const conf = getConfidenceMeta(pin.confidence);
-      const st = getStatusMeta(pin.status);
       const stale = isPinStale(pin);
       const voted = state.votedIds.includes(pin.id);
+      const imgSrc = getPinPreviewImage(pin);
 
       return `
-      <article class="pin-card" data-pin-id="${escapeHtml(pin.id)}">
-        <div>
-          <div class="pin-card-top">
-            <div class="pin-id-wrap">
-              <span class="pin-sev-dot" style="background:${sev.color};"></span>
-              <span class="pin-id">${escapeHtml(pin.id)}</span>
-            </div>
-            <span class="pin-date">${escapeHtml(pin.dateLabel)}</span>
+      <div class="yt-rel-item ${pin.severity === 'red_suspected' ? 'is-red-case' : ''}" data-open-detail="${escapeHtml(pin.id)}">
+        <div class="yt-rel-thumb">
+          <img src="${imgSrc}" alt="${escapeHtml(pin.subdistrict)}" loading="lazy" />
+          <span class="yt-rel-code">${escapeHtml(pin.id)}</span>
+        </div>
+        <div class="yt-rel-info">
+          <div class="yt-rel-title">${escapeHtml(pin.subdistrict)} ${escapeHtml(pin.district)} จ.${escapeHtml(pin.province)}</div>
+          <div class="yt-rel-meta">
+            <span style="color:${sev.color};font-weight:600;">● ${escapeHtml(sev.shortLabel)}</span> · ${escapeHtml(conf.label)}${stale ? ' · ? >3ด.' : ''}<br/>
+            ฉันก็เห็น ${pin.confirmations || 0} · ดู ${pin.views || 0} ครั้ง
           </div>
-
-          <div class="pin-location">${escapeHtml(pin.subdistrict)} ${escapeHtml(pin.district)} จ.${escapeHtml(pin.province)}</div>
-          <div class="pin-village">${escapeHtml(pin.village)}</div>
-
-          <div class="pin-badges-row">
-            <span class="sev-badge ${pin.severity === 'red_suspected' ? 'is-red' : ''}">${escapeHtml(sev.shortLabel)}</span>
-            <span class="conf-badge" title="${escapeHtml(conf.tooltip)}">${escapeHtml(conf.label)}</span>
-            <span class="status-badge">${escapeHtml(st.label)}</span>
-            ${stale ? '<span class="sev-badge is-stale">? &gt;3 เดือน</span>' : ''}
-          </div>
-
-          <div class="pin-card-body" style="margin-top:9px;">
-            <p class="pin-findings-text">${escapeHtml(pin.findings)}</p>
-            <button class="pin-more-link" data-open-detail="${escapeHtml(pin.id)}">รายละเอียดและส่งต่อเรื่อง</button>
-            <div class="pin-source-line">แหล่งอ้างอิง: ${escapeHtml(pin.sourceLabel)}</div>
-            <div class="pin-chips-row">
-              ${pin.hasFreeSoil ? '<span class="mini-chip warn-chip">ดิน/ปุ๋ยต้องสงสัย</span>' : ''}
-              ${pin.hasBurning ? '<span class="mini-chip warn-chip">มีการเผา</span>' : ''}
-              ${(pin.nearbyFeatures || []).slice(0, 2).map((nf) => `<span class="mini-chip">${escapeHtml(nf)}</span>`).join('')}
-            </div>
+          <div style="margin-top:5px;display:flex;gap:6px;">
+            <button class="btn-still-there ${voted ? 'voted' : ''}" data-confirm-id="${escapeHtml(pin.id)}" style="padding:2px 8px;font-size:12px;">ฉันก็เห็น</button>
+            <button class="btn-card-map" data-fly-id="${escapeHtml(pin.id)}" style="padding:2px 8px;font-size:12px;">ซูม</button>
           </div>
         </div>
-
-        <div class="pin-card-footer">
-          <div class="pin-footer-actions">
-            <button class="btn-still-there ${voted ? 'voted' : ''}" data-confirm-id="${escapeHtml(pin.id)}">
-              ฉันก็เห็น (${pin.confirmations || 0})
-            </button>
-            <button class="btn-card-map" data-fly-id="${escapeHtml(pin.id)}">แผนที่</button>
-          </div>
-          <span class="pin-views" title="จำนวนเข้าชม">${pin.views || 0} views</span>
-        </div>
-      </article>
+      </div>
     `;
     })
     .join('');
 
-  grid.innerHTML =
-    promoCardHtml +
-    (filteredPins.length
-      ? pinCardsHtml
-      : `<div style="grid-column:span 2;background:#F5F5F3;border-radius:14px;padding:36px;text-align:center;color:#767A82;border:1px solid #C5C6CB;">
-          ไม่พบจุดเฝ้าระวังที่ตรงกับเงื่อนไขการค้นหา ลองกด "ล้างตัวกรอง"
-        </div>`);
-
-  document.getElementById('promoOpenReportBtn')?.addEventListener('click', openReportModal);
-  document.getElementById('promoOpenLineGuideBtn')?.addEventListener('click', () => {
-    document.getElementById('forwardGuideBackdrop').hidden = false;
+  grid.querySelectorAll('.yt-rel-item').forEach((item) => {
+    item.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openPinById(item.dataset.openDetail);
+    });
   });
 
-  grid.querySelectorAll('[data-open-detail]').forEach((btn) =>
-    btn.addEventListener('click', () => openPinById(btn.dataset.openDetail))
-  );
   grid.querySelectorAll('[data-confirm-id]').forEach((btn) =>
-    btn.addEventListener('click', () => confirmPinStillThere(btn.dataset.confirmId))
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      confirmPinStillThere(btn.dataset.confirmId);
+    })
   );
+
   grid.querySelectorAll('[data-fly-id]').forEach((btn) =>
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const pin = state.pins.find((p) => p.id === btn.dataset.flyId);
-      if (pin && mainMap) {
-        document.getElementById('mapPanelCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        mainMap.flyToPin(pin);
-      }
+      if (pin && mainMap) mainMap.flyToPin(pin);
     })
   );
 }
@@ -315,6 +263,103 @@ function refreshDashboard() {
   const filtered = getFilteredPins();
   if (mainMap) mainMap.renderPins(filtered);
   renderCardsGrid(filtered);
+  if (state.activeView === 'feed') renderFeedView();
+}
+
+const PROV_SHORT = {
+  ปราจีนบุรี: 'ปจ',
+  ฉะเชิงเทรา: 'ฉช',
+  ชลบุรี: 'ชบ',
+  สระแก้ว: 'สก',
+  กาฬสินธุ์: 'กส',
+  บุรีรัมย์: 'บร',
+  ระยอง: 'รย',
+  สระบุรี: 'สบ',
+  สมุทรปราการ: 'สป'
+};
+
+function renderFeedView() {
+  const grid = document.getElementById('feedGrid');
+  const countLabel = document.getElementById('feedCountLabel');
+  if (!grid) return;
+
+  const { chip, search, sort } = state.feedFilter;
+  const q = search.trim().toLowerCase();
+
+  const list = state.pins.filter((p) => {
+    if (chip === 'red_suspected' && p.severity !== 'red_suspected') return false;
+    if (chip === 'yellow' && p.severity !== 'yellow') return false;
+    if (chip === 'water_other' && !['water_watch', 'other_industrial'].includes(p.severity)) return false;
+    if (chip === 'free_soil' && !p.hasFreeSoil) return false;
+    if (chip === 'burning' && !p.hasBurning) return false;
+    if (chip === 'stale' && !isPinStale(p)) return false;
+    if (chip.startsWith('prov:') && p.province !== chip.slice(5)) return false;
+
+    if (q) {
+      const hay = `${p.id} ${p.province} ${p.district} ${p.subdistrict} ${p.village} ${p.findings} ${p.sourceLabel}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const sevRank = { red_suspected: 1, yellow: 2, water_watch: 3, other_industrial: 4, green: 5 };
+  if (sort === 'severity') {
+    list.sort((a, b) => (sevRank[a.severity] || 9) - (sevRank[b.severity] || 9) || (a.seedNo || 999) - (b.seedNo || 999));
+  } else if (sort === 'recent') {
+    list.sort((a, b) => String(b.lastUpdated).localeCompare(String(a.lastUpdated)));
+  } else if (sort === 'confirmations') {
+    list.sort((a, b) => (b.confirmations || 0) - (a.confirmations || 0));
+  } else {
+    list.sort((a, b) => (a.seedNo || 999) - (b.seedNo || 999));
+  }
+
+  if (countLabel) {
+    countLabel.textContent = `แสดง ${list.length} จาก ${state.pins.length} จุดเฝ้าระวัง`;
+  }
+
+  if (!list.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1;padding:36px;text-align:center;background:#F2F6E9;border-radius:14px;border:1px solid #A9C284;color:#4D6243;">
+      ไม่พบรายการที่ตรงกับตัวกรอง ลองเลือกหมวด "ทั้งหมด" หรือล้างคำค้นหา
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = list
+    .map((pin) => {
+      const sev = getSeverityMeta(pin.severity);
+      const conf = getConfidenceMeta(pin.confidence);
+      const stale = isPinStale(pin);
+      const imgSrc = getPinPreviewImage(pin);
+      const abbr = PROV_SHORT[pin.province] || pin.province.slice(0, 2);
+
+      return `
+      <article class="yt-card ${pin.severity === 'red_suspected' ? 'is-red-card' : ''}" data-feed-pin="${escapeHtml(pin.id)}">
+        <div class="yt-thumb">
+          <img src="${imgSrc}" alt="${escapeHtml(pin.subdistrict)}" loading="lazy" />
+          <span class="yt-thumb-sev" style="background:${sev.color};">${escapeHtml(sev.shortLabel)}</span>
+          ${stale ? '<span class="yt-thumb-stale">? &gt;3 เดือน</span>' : ''}
+          <span class="yt-thumb-id">${escapeHtml(pin.id)}</span>
+        </div>
+        <div class="yt-card-info">
+          <div class="yt-avatar" style="background:${sev.color};" title="จ.${escapeHtml(pin.province)}">${escapeHtml(abbr)}</div>
+          <div class="yt-text-col">
+            <h3 class="yt-title">${escapeHtml(pin.subdistrict)} ${escapeHtml(pin.district)} จ.${escapeHtml(pin.province)} — ${escapeHtml(pin.village)}</h3>
+            <p class="yt-desc">${highlightImportantText(pin.findings)}</p>
+            <div class="yt-channel-line">
+              <span>${escapeHtml(pin.sourceLabel)}</span>
+              <span class="conf-badge">${escapeHtml(conf.label)}</span>
+            </div>
+            <div class="yt-stats-line">ฉันก็เห็น ${pin.confirmations || 0} · ดู ${pin.views || 0} ครั้ง · ${escapeHtml(pin.dateLabel)}</div>
+          </div>
+        </div>
+      </article>
+    `;
+    })
+    .join('');
+
+  grid.querySelectorAll('.yt-card').forEach((card) => {
+    card.addEventListener('click', () => openPinById(card.dataset.feedPin));
+  });
 }
 
 function openPinById(pinId) {
@@ -322,14 +367,16 @@ function openPinById(pinId) {
   if (!pin) return;
   pin.views = (pin.views || 0) + 1;
   saveState();
-  openPinDetailModal(pin, {
+
+  switchView('detail');
+  renderWatchPage(pin, state.pins, {
     onConfirmPin: confirmPinStillThere,
     onAddFollowupPhoto: (id, processed) => {
       const target = state.pins.find((p) => p.id === id);
       if (!target) return;
       target.photoWide = processed.dataUrl;
       target.evidenceHash = processed.hash;
-      target.lastUpdated = todayISO();
+      target.lastUpdated = '2026-12-07';
       addAudit('ประชาชน', 'เพิ่มภาพติดตามผล (ลบ EXIF)', id, `SHA-256: ${processed.hash.slice(0, 12)}...`);
       refreshDashboard();
     },
@@ -337,12 +384,17 @@ function openPinById(pinId) {
       const target = state.pins.find((p) => p.id === id);
       if (target && target.status === 'reported') {
         target.status = 'forwarded';
-        target.lastUpdated = todayISO();
+        target.lastUpdated = '2026-12-07';
         addAudit('ประชาชน', 'ส่งต่อ Traffy Fondue', id, 'เปลี่ยนสถานะเป็นส่งต่อแล้ว');
         refreshDashboard();
       }
     },
-    onSwitchView: switchView
+    onSwitchView: switchView,
+    onOpenWatchPin: openPinById,
+    onJumpToMainMap: (targetPin) => {
+      switchView('dashboard');
+      setTimeout(() => mainMap?.flyToPin(targetPin), 200);
+    }
   });
 }
 
@@ -353,29 +405,12 @@ function confirmPinStillThere(pinId) {
     showToast('คุณได้กดยืนยันจุดนี้แล้ว');
     return;
   }
-  let clientId = localStorage.getItem('ppnt_client_id');
-  if (!clientId) {
-    clientId = crypto.randomUUID();
-    localStorage.setItem('ppnt_client_id', clientId);
-  }
-  fetch(`/api/pins/${encodeURIComponent(pinId)}/confirm`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ clientId })
-  }).then(async (response) => {
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'บันทึกการยืนยันไม่ได้');
-    if (data.alreadyVoted) {
-      state.votedIds.push(pinId);
-      showToast('คุณได้กดยืนยันจุดนี้แล้ว');
-    } else {
-      Object.assign(pin, data.pin);
-      state.votedIds.push(pinId);
-      showToast(`บันทึกการยืนยันจุด ${pinId} แล้ว`);
-    }
-    localStorage.setItem('ppnt_voted_ids', JSON.stringify(state.votedIds));
-    refreshDashboard();
-  }).catch((err) => showToast(err.message || 'เชื่อมต่อ Flask ไม่ได้'));
+  state.votedIds.push(pinId);
+  pin.confirmations = (pin.confirmations || 0) + 1;
+  pin.lastUpdated = '2026-12-07';
+  addAudit('ประชาชน', 'ยืนยันจุดยังอยู่', pinId, `ยอดยืนยันรวม ${pin.confirmations}`);
+  showToast(`บันทึกการยืนยันจุด ${pinId} แล้ว`);
+  refreshDashboard();
 }
 
 function switchView(viewName) {
@@ -391,6 +426,8 @@ function switchView(viewName) {
   if (viewName === 'dashboard') {
     mainMap?.invalidate();
     refreshDashboard();
+  } else if (viewName === 'feed') {
+    renderFeedView();
   } else if (viewName === 'ranking') {
     renderRankingContent(state.activeRankTab, (prov) => {
       state.filters.province = prov;
@@ -410,7 +447,7 @@ function switchView(viewName) {
   } else if (viewName === 'health') {
     renderHealthView();
   } else if (viewName === 'admin') {
-    enterAdmin().catch((err) => showToast(err.message || 'โหลดข้อมูลผู้ดูแลไม่สำเร็จ'));
+    renderAdminView(state, adminCallbacks);
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -449,7 +486,7 @@ const adminCallbacks = {
       }
     }
     pin[field] = value;
-    pin.lastUpdated = todayISO();
+    pin.lastUpdated = '2026-12-07';
     addAudit('ผู้ดูแล', `แก้ไข ${field}`, id, `${prev} → ${value}`);
     showToast(`อัปเดต ${id} เรียบร้อยแล้ว`);
     renderAdminView(state, adminCallbacks);
@@ -467,25 +504,16 @@ const adminCallbacks = {
     const [src] = state.pins.splice(srcIdx, 1);
     dst.confirmations = (dst.confirmations || 0) + (src.confirmations || 1);
     dst.findings += ` [รวมข้อมูลซ้ำจาก ${src.id}: ${src.village}]`;
-    dst.lastUpdated = todayISO();
+    dst.lastUpdated = '2026-12-07';
     addAudit('ผู้ดูแล', 'รวมรายงานซ้ำ', dst.id, `รวม ${src.id} เข้ากับ ${dst.id}`);
     showToast(`รวม ${src.id} เข้ากับ ${dst.id} เรียบร้อยแล้ว`);
     renderAdminView(state, adminCallbacks);
     renderKpis();
   },
-  onResetDemo: async () => {
+  onResetDemo: () => {
     if (!window.confirm('รีเซ็ตข้อมูลทั้งหมดกลับเป็น 36 จุดตั้งต้นจากรายงาน?')) return;
-    const response = await fetch('/api/admin/reset', { method: 'POST', headers: { 'X-Admin-Token': adminToken } });
-    if (!response.ok) {
-      showToast('รีเซ็ตข้อมูลไม่สำเร็จ');
-      return;
-    }
-    const data = await response.json();
-    state.pins = data.pins;
-    state.pendingQueue = data.pendingQueue;
-    state.auditLog = data.auditLog;
-    state.votedIds = [];
-    localStorage.removeItem('ppnt_voted_ids');
+    localStorage.removeItem(STORAGE_KEY);
+    loadState();
     renderAdminView(state, adminCallbacks);
     refreshDashboard();
     showToast('รีเซ็ตข้อมูลกลับเป็น 36 จุดตั้งต้นแล้ว');
@@ -649,7 +677,7 @@ function setupReportFormListeners() {
       ? fuzzCoordinates(selectedReportCoords.lat, selectedReportCoords.lng, 150)
       : { ...selectedReportCoords };
 
-    const newId = `EW-${todayISO().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const newId = `EW-2026-${String(state.pins.length + state.pendingQueue.length + 1).padStart(3, '0')}`;
     const hasBusinessName = detectBusinessName(`${findings} ${village}`);
 
     const newPin = {
@@ -663,8 +691,8 @@ function setupReportFormListeners() {
       lng: pubCoords.lng,
       isFuzzed: shouldFuzz,
       severity,
-      dateLabel: todayThai(),
-      lastUpdated: todayISO(),
+      dateLabel: '7 ธ.ค. 2026',
+      lastUpdated: '2026-12-07',
       findings,
       confidence: 'citizen_unverified',
       sourceLabel: 'ชาวบ้านแจ้ง (ไม่ระบุตัวตน)',
@@ -684,11 +712,15 @@ function setupReportFormListeners() {
       adminCompanyRef: hasBusinessName ? 'ตรวจพบคำระบุธุรกิจ รอผู้ดูแลกลั่นกรอง' : 'ไม่ระบุชื่อธุรกิจ'
     };
 
-    state.pins.unshift(newPin);
-    addAudit('ประชาชน', 'แจ้งจุดใหม่', newId, `${province} ${subdistrict} · ${SEVERITY_META[severity]?.shortLabel}`);
-    showToast(hasBusinessName
-      ? `ส่งรายงาน ${newId} เข้าคิวตรวจโดยอัตโนมัติ`
-      : `บันทึกหมุดใหม่ ${newId} แล้ว (ชาวบ้านแจ้ง ยังไม่ตรวจสอบ)`);
+    if (hasBusinessName) {
+      state.pendingQueue.unshift(newPin);
+      addAudit('Anti-SLAPP', 'พักเรื่องเข้าคิวผู้ดูแล', newId, `${province} ${subdistrict}`);
+      showToast(`ส่งรายงาน ${newId} เข้าคิวผู้ดูแลเพื่อตัดชื่อธุรกิจก่อนเผยแพร่`);
+    } else {
+      state.pins.unshift(newPin);
+      addAudit('ประชาชน', 'แจ้งจุดใหม่', newId, `${province} ${subdistrict} · ${SEVERITY_META[severity]?.shortLabel}`);
+      showToast(`บันทึกหมุดใหม่ ${newId} แล้ว (ชาวบ้านแจ้ง ยังไม่ตรวจสอบ)`);
+    }
 
     uploadedWidePhoto = null;
     uploadedClosePhoto = null;
@@ -707,13 +739,8 @@ function setupReportFormListeners() {
   });
 }
 
-async function initApp() {
-  try {
-    await loadState();
-  } catch {
-    state.pins = SEED_PINS.map((p) => ({ ...p }));
-    showToast('เชื่อมต่อ Flask ไม่ได้ กำลังแสดงข้อมูลตัวอย่างแบบอ่านอย่างเดียว');
-  }
+function initApp() {
+  loadState();
 
   const provSelect = document.getElementById('provinceSelect');
   if (provSelect) {
@@ -803,10 +830,38 @@ async function initApp() {
     });
   });
 
+  document.getElementById('homeAllFeedBtn')?.addEventListener('click', () => switchView('feed'));
+  document.getElementById('homeRankBtn')?.addEventListener('click', () => switchView('ranking'));
+  document.getElementById('homeHealthBtn')?.addEventListener('click', () => switchView('health'));
+  document.getElementById('homeFeaturedUpNext')?.addEventListener('click', () => openPinById('EW-2026-001'));
+
+  document.querySelectorAll('#homeRightChips .yt-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#homeRightChips .yt-chip').forEach((b) => b.classList.remove('active'));
+      chip.classList.add('active');
+      const val = chip.dataset.homeChip;
+      state.filters.kpiMode = 'all';
+      state.filters.freeSoilOnly = false;
+      state.filters.province = 'all';
+      if (val === 'red_suspected' || val === 'stale') {
+        state.filters.kpiMode = val;
+      } else if (val === 'free_soil') {
+        state.filters.freeSoilOnly = true;
+      } else if (val.startsWith('prov:')) {
+        state.filters.province = val.slice(5);
+      }
+      if (provSelect) provSelect.value = state.filters.province;
+      refreshDashboard();
+    });
+  });
+
   document.getElementById('openDataModalBtn')?.addEventListener('click', () => {
     document.getElementById('openDataModalBackdrop').hidden = false;
   });
-  document.getElementById('quickConflictBtn')?.addEventListener('click', () => {
+  document.getElementById('navOpenDataBtn')?.addEventListener('click', () => {
+    document.getElementById('openDataModalBackdrop').hidden = false;
+  });
+  document.getElementById('navQuickConflictBtn')?.addEventListener('click', () => {
     state.activeRankTab = 'conflicts';
     document.querySelectorAll('.ranking-tab').forEach((b) => b.classList.toggle('active', b.dataset.rankTab === 'conflicts'));
     switchView('ranking');
@@ -814,6 +869,127 @@ async function initApp() {
   document.getElementById('quickForwardGuideBtn')?.addEventListener('click', () => {
     document.getElementById('forwardGuideBackdrop').hidden = false;
   });
+
+  // EJAtlas Collapsible Sidebar Toggle (`>>` / `<<`)
+  document.getElementById('sidebarToggleBtn')?.addEventListener('click', () => {
+    const shell = document.getElementById('atlasShell');
+    const icon = document.getElementById('sidebarToggleIcon');
+    if (!shell) return;
+    const collapsed = shell.classList.toggle('sidebar-collapsed');
+    if (icon) icon.textContent = collapsed ? '«' : '»';
+    setTimeout(() => mainMap?.invalidate(), 220);
+  });
+
+  // EJAtlas Accordions (`Filters`, `Legend`, `Browse`, `Cases`)
+  document.querySelectorAll('.acc-trigger').forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      const acc = trigger.closest('.atlas-accordion');
+      const body = document.getElementById(`acc-${trigger.dataset.acc}`);
+      if (!acc || !body) return;
+      const willOpen = body.hidden;
+      body.hidden = !willOpen;
+      acc.classList.toggle('acc-open', willOpen);
+      trigger.setAttribute('aria-expanded', String(willOpen));
+    });
+  });
+
+  document.getElementById('filterFreeSoilOnly')?.addEventListener('change', (e) => {
+    state.filters.freeSoilOnly = e.target.checked;
+    refreshDashboard();
+  });
+
+  // YouTube-style All Issues Feed Controls
+  document.querySelectorAll('#feedChipsBar .yt-chip').forEach((chipBtn) => {
+    chipBtn.addEventListener('click', () => {
+      document.querySelectorAll('#feedChipsBar .yt-chip').forEach((b) => b.classList.remove('active'));
+      chipBtn.classList.add('active');
+      state.feedFilter.chip = chipBtn.dataset.feedChip;
+      renderFeedView();
+    });
+  });
+  const feedSearchInput = document.getElementById('feedSearchInput');
+  const applyFeedSearch = () => {
+    state.feedFilter.search = feedSearchInput?.value || '';
+    renderFeedView();
+  };
+  feedSearchInput?.addEventListener('input', applyFeedSearch);
+  document.getElementById('feedSearchBtn')?.addEventListener('click', applyFeedSearch);
+  document.getElementById('feedSortSelect')?.addEventListener('change', (e) => {
+    state.feedFilter.sort = e.target.value;
+    renderFeedView();
+  });
+  document.getElementById('feedOpenReportBtn')?.addEventListener('click', openReportModal);
+
+  // YouTube Slide-Out Left Drawer (`☰`)
+  const drawer = document.getElementById('ytDrawer');
+  const drawerBackdrop = document.getElementById('ytDrawerBackdrop');
+  const setDrawerOpen = (open) => {
+    if (!drawer || !drawerBackdrop) return;
+    drawer.classList.toggle('open', open);
+    drawerBackdrop.hidden = !open;
+  };
+  document.getElementById('ytDrawerToggleBtn')?.addEventListener('click', () => {
+    setDrawerOpen(!drawer?.classList.contains('open'));
+  });
+  document.getElementById('ytDrawerCloseBtn')?.addEventListener('click', () => setDrawerOpen(false));
+  drawerBackdrop?.addEventListener('click', () => setDrawerOpen(false));
+  document.getElementById('navMiniBrandBtn')?.addEventListener('click', () => switchView('dashboard'));
+
+  document.querySelectorAll('[data-drawer-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setDrawerOpen(false);
+      switchView(btn.dataset.drawerView);
+    });
+  });
+  document.getElementById('drawerConflictBtn')?.addEventListener('click', () => {
+    setDrawerOpen(false);
+    state.activeRankTab = 'conflicts';
+    document.querySelectorAll('.ranking-tab').forEach((b) => b.classList.toggle('active', b.dataset.rankTab === 'conflicts'));
+    switchView('ranking');
+  });
+  document.getElementById('drawerReportBtn')?.addEventListener('click', () => {
+    setDrawerOpen(false);
+    openReportModal();
+  });
+  document.getElementById('drawerChannelsBtn')?.addEventListener('click', () => {
+    setDrawerOpen(false);
+    document.getElementById('forwardGuideBackdrop').hidden = false;
+  });
+  document.getElementById('drawerOpenDataBtn')?.addEventListener('click', () => {
+    setDrawerOpen(false);
+    document.getElementById('openDataModalBackdrop').hidden = false;
+  });
+
+  // Populate Drawer Provinces list (like YouTube Subscriptions)
+  const drawerProvEl = document.getElementById('ytDrawerProvinces');
+  if (drawerProvEl) {
+    const counts = {};
+    state.pins.forEach((p) => { counts[p.province] = (counts[p.province] || 0) + 1; });
+    const topProvs = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    drawerProvEl.innerHTML = topProvs
+      .map(([prov, cnt]) => {
+        const abbr = PROV_SHORT[prov] || prov.slice(0, 2);
+        return `
+          <button class="yt-drawer-item" data-drawer-prov="${escapeHtml(prov)}">
+            <span class="yt-d-prov-avatar">${escapeHtml(abbr)}</span>
+            <span>จ.${escapeHtml(prov)}</span>
+            <span class="yt-d-prov-count">${cnt}</span>
+          </button>
+        `;
+      })
+      .join('');
+    drawerProvEl.querySelectorAll('[data-drawer-prov]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const prov = btn.dataset.drawerProv;
+        setDrawerOpen(false);
+        state.feedFilter.chip = `prov:${prov}`;
+        document.querySelectorAll('#feedChipsBar .yt-chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.feedChip === `prov:${prov}`);
+        });
+        switchView('feed');
+      });
+    });
+  }
 
   const searchInput = document.getElementById('searchInput');
   const applySearch = () => {
@@ -955,6 +1131,8 @@ function resetAllFilters() {
   if (fb) fb.checked = false;
   const fs = document.getElementById('filterStaleOnly');
   if (fs) fs.checked = false;
+  const ffree = document.getElementById('filterFreeSoilOnly');
+  if (ffree) ffree.checked = false;
 
   document.querySelectorAll('.kpi-pill').forEach((el) => el.classList.toggle('active-kpi', el.dataset.kpi === 'all'));
   document.querySelectorAll('#advSeverityPills .adv-pill').forEach((el) => el.classList.toggle('active', el.dataset.severity === 'all'));
