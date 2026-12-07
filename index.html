@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ฟังหน่อย | แจ้งปัญหาทั่วไทย · เฝ้าระวังขยะอิเล็กทรอนิกส์</title>
+  <title>ฟังหน่อย | แจ้งปัญหาทั่วไทย · แผนที่เฝ้าระวังขยะอิเล็กทรอนิกส์</title>
   <link rel="icon" type="image/jpeg" href="./assets/logo.jpg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,305 +14,297 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
 
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
-<body>
-  <!-- ================= TOP BEZEL STATUS BAR (Image #3 Minimalism) ================= -->
+<body class="atlas-mode">
+  <!-- ================= YOUTUBE-STYLE TOP NAVBAR (#2E6B4F) ================= -->
   <header class="navbar" id="topNavbar">
-    <div class="navbar-inner">
-      <div class="nav-brand" id="brandHomeBtn" role="button" tabindex="0" aria-label="กลับหน้าหลัก">
-        <div class="brand-bezel-module">
-          <span class="brand-led-strip" aria-hidden="true"></span>
-          <img src="./assets/logo.jpg" alt="โลโก้ ฟังหน่อย แจ้งปัญหาทั่วไทย" class="brand-logo-img" />
-          <div class="brand-text-stack">
-            <span class="brand-wordmark">ฟังหน่อย</span>
-            <span class="brand-sub">แจ้งปัญหาทั่วไทย</span>
-          </div>
-          <span class="bezel-divider" aria-hidden="true"></span>
-          <div class="brand-clock-readout">
-            <span class="clock-time" id="liveClockReadout">17:04</span>
-            <span class="clock-date">7 ธ.ค. 69</span>
-          </div>
+    <div class="navbar-inner yt-nav-inner">
+      <div class="navbar-left-group">
+        <button class="yt-drawer-btn" id="ytDrawerToggleBtn" aria-label="เปิดแถบเมนูด้านซ้าย" title="เมนูนำทาง">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+        <div class="nav-mini-brand" id="navMiniBrandBtn" role="button" tabindex="0">
+          <img src="./assets/logo.jpg" alt="ฟังหน่อย" class="nav-mini-logo" />
+          <span>ฟังหน่อย</span>
         </div>
       </div>
 
-      <nav class="nav-links" id="mainNavLinks" aria-label="เมนูหลัก">
-        <button class="nav-link active" data-view="dashboard">แผนที่</button>
-        <button class="nav-link" data-view="ranking">อันดับจังหวัด</button>
-        <button class="nav-link" data-view="health">สุขภาพและกฎหมาย</button>
-        <button class="nav-link" data-view="admin">ผู้ดูแล <span class="badge-count-mini" id="adminQueueBadge" hidden>0</span></button>
-      </nav>
+      <!-- Center YouTube-Style Pill Search Bar -->
+      <div class="yt-nav-search">
+        <input type="text" id="searchInput" placeholder="ค้นหาตำบล อำเภอ รหัสจุด หรือคำสำคัญ เช่น เขาไม้แก้ว ขี้ไก่..." />
+        <button class="yt-nav-search-btn" id="searchBtn" aria-label="ค้นหา">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </button>
+      </div>
 
       <div class="nav-right">
         <button class="hw-pill-orange" id="navOpenReportBtn">
           <span class="rec-dot" aria-hidden="true"></span>
-          <span>แจ้งจุด</span>
+          <span>+ แจ้งจุด</span>
         </button>
-        <a href="tel:1650" class="hw-pill-black" title="สายด่วนกรมควบคุมมลพิษ 1650">คพ. 1650</a>
-        <button class="hamburger-btn" id="mobileMenuBtn" aria-label="เปิดเมนู">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="4" y1="7" x2="20" y2="7"/>
-            <line x1="4" y1="12" x2="20" y2="12"/>
-            <line x1="4" y1="17" x2="20" y2="17"/>
-          </svg>
-        </button>
+        <a href="tel:1650" class="hw-pill-outline" title="สายด่วนกรมควบคุมมลพิษ 1650">คพ. 1650</a>
       </div>
     </div>
   </header>
 
+  <!-- ================= YOUTUBE-STYLE SLIDE-OUT LEFT DRAWER ================= -->
+  <div class="yt-drawer-backdrop" id="ytDrawerBackdrop" hidden></div>
+  <aside class="yt-drawer" id="ytDrawer" aria-label="เมนูด้านข้าง">
+    <div class="yt-drawer-head">
+      <button class="yt-drawer-btn" id="ytDrawerCloseBtn" aria-label="ปิดเมนู">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+      <img src="./assets/logo.jpg" alt="ฟังหน่อย" class="nav-mini-logo" />
+      <strong>ฟังหน่อย</strong>
+    </div>
+
+    <div class="yt-drawer-scroll">
+      <div class="yt-drawer-section">
+        <button class="yt-drawer-item active" data-drawer-view="dashboard">
+          <span class="yt-d-dot"></span><span>แผนที่หลัก (Atlas)</span>
+        </button>
+        <button class="yt-drawer-item" data-drawer-view="feed">
+          <span class="yt-d-dot"></span><span>รวมปัญหาทั้งหมด</span>
+        </button>
+        <button class="yt-drawer-item" data-drawer-view="ranking">
+          <span class="yt-d-dot"></span><span>อันดับความรุนแรงรายจังหวัด</span>
+        </button>
+        <button class="yt-drawer-item" id="drawerConflictBtn">
+          <span class="yt-d-dot"></span><span>ตัวเลขขัดแย้ง (A เทียบ B)</span>
+        </button>
+        <button class="yt-drawer-item" data-drawer-view="health">
+          <span class="yt-d-dot"></span><span>คำแนะนำสุขภาพ & Anti-SLAPP</span>
+        </button>
+      </div>
+
+      <div class="yt-drawer-section">
+        <div class="yt-drawer-label">จังหวัดเฝ้าระวังหลัก</div>
+        <div id="ytDrawerProvinces"></div>
+      </div>
+
+      <div class="yt-drawer-section">
+        <div class="yt-drawer-label">เครื่องมือและช่องทางรัฐ</div>
+        <button class="yt-drawer-item" id="drawerReportBtn">
+          <span class="yt-d-dot" style="background:var(--rosy-500);"></span><span>แจ้งจุดต้องสงสัยใหม่</span>
+        </button>
+        <button class="yt-drawer-item" id="drawerChannelsBtn">
+          <span class="yt-d-dot" style="background:var(--midnight-600);"></span><span>ส่งต่อ Traffy / 1650 / LINE OA</span>
+        </button>
+        <button class="yt-drawer-item" id="drawerOpenDataBtn">
+          <span class="yt-d-dot" style="background:var(--moss-500);"></span><span>ดาวน์โหลด Open Data (CSV/JSON)</span>
+        </button>
+        <button class="yt-drawer-item" data-drawer-view="admin">
+          <span class="yt-d-dot"></span><span>ผู้ดูแลระบบ (Moderation)</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
   <!-- ================= MAIN CONTENT ================= -->
   <main id="appMain">
-    <!-- VIEW 1: DASHBOARD -->
-    <section id="view-dashboard" class="view-section active">
-      <div class="container">
-        <!-- Hero 2-Column Instrument Layout -->
-        <section class="hero-dashboard">
-          <!-- Left: Monochrome Precision Map Chassis -->
-          <div class="map-panel-card" id="mapPanelCard">
-            <div class="map-overlay-top">
-              <div class="map-overlay-left">
-                <button class="map-float-pill" id="nearMeBtn" title="ค้นหาจุดใกล้ตำแหน่งของคุณ">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
-                  </svg>
-                  <span>ใกล้ฉัน</span>
-                </button>
-                <button class="map-float-pill buffer-toggle-btn active" id="toggleBuffersBtn" title="เปิดหรือปิดวงระยะเฝ้าระวังโดยประมาณ">
-                  <span class="dot-ring" aria-hidden="true"></span>
-                  <span>วงเฝ้าระวัง</span>
-                </button>
-                <button class="map-float-pill buffer-toggle-btn active" id="togglePhotosBtn" title="เปิดหรือปิดภาพลอยเหนือจุดบนแผนที่">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="4" width="18" height="16" rx="2"/>
-                    <circle cx="8.5" cy="9.5" r="1.5"/>
-                    <path d="M21 16l-5-5-6 6-3-3-4 4"/>
-                  </svg>
-                  <span>ภาพลอย</span>
-                </button>
-              </div>
-              <div class="map-overlay-right">
+    <!-- VIEW 1: YOUTUBE WATCH-STYLE HOME PAGE (MAP STAGE LEFT + RELATED CASES RIGHT) -->
+    <section id="view-dashboard" class="view-section view-page active">
+      <div class="container yt-watch-shell">
+        <div class="yt-watch-grid">
+          <!-- LEFT PRIMARY COLUMN: 16:9 INTERACTIVE MAP + TITLE + ACTION BAR + LIVE STATS BOX -->
+          <div class="yt-watch-primary">
+            <div class="yt-watch-stage yt-home-map-stage" id="mapPanelCard">
+              <!-- Floating Top Controls inside 16:9 Map Stage -->
+              <div class="yt-map-top-controls">
+                <div class="atlas-ctrl-row">
+                  <button class="map-float-pill" id="nearMeBtn" title="ค้นหาจุดใกล้ตำแหน่งของคุณ">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="3"/>
+                      <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+                    </svg>
+                    <span>ใกล้ฉัน</span>
+                  </button>
+                  <button class="map-float-pill buffer-toggle-btn active" id="toggleBuffersBtn">
+                    <span class="dot-ring" aria-hidden="true"></span>
+                    <span>วงเฝ้าระวัง</span>
+                  </button>
+                  <button class="map-float-pill buffer-toggle-btn active" id="togglePhotosBtn">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="4" width="18" height="16" rx="2"/>
+                      <circle cx="8.5" cy="9.5" r="1.5"/>
+                      <path d="M21 16l-5-5-6 6-3-3-4 4"/>
+                    </svg>
+                    <span>ภาพลอย</span>
+                  </button>
+                </div>
                 <div class="map-mode-segmented" role="group" aria-label="โหมดแผนที่">
                   <button class="mode-btn active" data-mode="marker">หมุด</button>
                   <button class="mode-btn" data-mode="heatmap">ความหนาแน่น</button>
                   <button class="mode-btn" data-mode="clustering">กลุ่ม</button>
                 </div>
-                <button class="map-fullscreen-btn" id="mapFullscreenBtn" title="ขยายเต็มจอ" aria-label="ขยายเต็มจอ">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="15 3 21 3 21 9"/>
-                    <polyline points="9 21 3 21 3 15"/>
-                    <line x1="21" y1="3" x2="14" y2="10"/>
-                    <line x1="3" y1="21" x2="10" y2="14"/>
-                  </svg>
-                </button>
               </div>
+
+              <div id="mainMap" class="yt-stage-pane"></div>
             </div>
 
-            <div id="mainMap" class="leaflet-map-canvas"></div>
+            <!-- Title Right Below Map Stage (YouTube Watch Title) -->
+            <h1 class="yt-watch-title">ฟังหน่อย — แผนที่เฝ้าระวังขยะอิเล็กทรอนิกส์ไทย (<span id="summaryTotalPins">36</span> จุดตั้งต้น · 9 จังหวัด)</h1>
 
-            <div class="map-bottom-bar">
-              <div class="region-presets" id="regionPresets"></div>
-              <div class="buffer-disclaimer-line">
-                วงประคือระยะเฝ้าระวังโดยประมาณ ไม่ใช่ขอบเขตการปนเปื้อนที่วัดได้ (ขยายวงเมื่อมีการเผา)
-              </div>
-            </div>
-          </div>
-
-          <!-- Right: Compact TP-7 OLED Readout + Sculpted Keycap Pad -->
-          <div class="kpi-panel">
-            <!-- Compact Recessed OLED Window (Image #1 TP-7 Fidelity) -->
-            <div class="tp7-oled-window">
-              <div class="tp7-oled-top">
-                <div class="tp7-oled-main-count">
-                  <span class="tp7-oled-number" id="summaryTotalPins">36</span>
-                  <div class="tp7-oled-unit">
-                    <strong>จุดตั้งต้น</strong>
-                    <span>9 จังหวัด · ธ.ค. 2569</span>
-                  </div>
+            <!-- YouTube Watch Action Row -->
+            <div class="yt-watch-action-row">
+              <div class="yt-watch-channel">
+                <img src="./assets/logo.jpg" alt="ฟังหน่อย" class="yt-home-ch-avatar" />
+                <div class="yt-watch-ch-meta">
+                  <strong>ฟังหน่อย · แจ้งปัญหาทั่วไทย</strong>
+                  <span>ปราจีนบุรี: รัฐนับ 18 จุด · เครือข่าย ปชช. <strong style="color:var(--rosy-600);">67 จุด</strong></span>
                 </div>
-                <div class="tp7-oled-right-stack">
-                  <span class="tp7-status-chip" title="ไม่ระบุชื่อบริษัทบนหมุดสาธารณะ และแสดงหมุดแดงเป็น 'สงสัย รอตรวจดิน' เสมอ">
-                    <span class="led-green-glow" aria-hidden="true"></span>
-                    คุ้มครองผู้แจ้ง
-                  </span>
-                  <span class="tp7-sub-stat">โรงงาน 105/106 ผิด 375/752</span>
-                </div>
+                <button class="yt-watch-primary-cta" id="homeAllFeedBtn">รวมปัญหาทั้งหมด</button>
               </div>
-              <div class="tp7-oled-bottom">
-                <span>ปราจีนบุรี: รัฐนับ <strong>18</strong> · เครือข่าย ปชช. <strong class="oled-orange">67</strong> จุด</span>
-                <button class="oled-inline-link" id="quickConflictBtn">ดูตัวเลขขัดแย้ง →</button>
+
+              <div class="yt-watch-pills">
+                <button class="yt-action-pill" id="homeRankBtn">อันดับจังหวัด</button>
+                <button class="yt-action-pill" id="navQuickConflictBtn">ตัวเลขขัดแย้ง</button>
+                <button class="yt-action-pill" id="homeHealthBtn">สุขภาพ & SLAPP</button>
+                <button class="yt-action-pill" id="openDataModalBtn">CSV / JSON</button>
+                <button class="yt-action-pill" id="quickForwardGuideBtn">Traffy / 1650</button>
               </div>
             </div>
 
-            <!-- Recessed Gunmetal Keywell with Minimal Sculpted Keycaps (Image #2) -->
-            <div class="kpi-keywell">
-              <div class="kpi-pills-grid" id="kpiPillsGrid">
-                <button class="kpi-pill" data-kpi="red_suspected">
-                  <span class="key-head">
-                    <span class="key-led led-red"></span>
-                    <span class="kpi-pill-title">แดง (สงสัย) รอตรวจดิน</span>
-                  </span>
-                  <span class="kpi-pill-val" id="kpiValRed">—</span>
-                </button>
-
-                <button class="kpi-pill" data-kpi="yellow">
-                  <span class="key-head">
-                    <span class="key-led led-amber"></span>
-                    <span class="kpi-pill-title">เหลือง (ซาก/โรงงาน)</span>
-                  </span>
-                  <span class="kpi-pill-val" id="kpiValYellow">—</span>
-                </button>
-
-                <button class="kpi-pill" data-kpi="water_other">
-                  <span class="key-head">
-                    <span class="key-led led-blue"></span>
-                    <span class="kpi-pill-title">เฝ้าระวังน้ำ / กากอื่น</span>
-                  </span>
-                  <span class="kpi-pill-val" id="kpiValWaterOther">—</span>
-                </button>
-
-                <button class="kpi-pill" data-kpi="cleaned">
-                  <span class="key-head">
-                    <span class="key-led led-green"></span>
-                    <span class="kpi-pill-title">เก็บกวาดแล้ว</span>
-                  </span>
-                  <span class="kpi-pill-val" id="kpiValCleaned">—</span>
-                </button>
-
-                <button class="kpi-pill" data-kpi="stale">
-                  <span class="key-head">
-                    <span class="key-led led-stale"></span>
-                    <span class="kpi-pill-title">ไม่อัปเดต &gt;3 เดือน</span>
-                  </span>
-                  <span class="kpi-pill-val" id="kpiValStale">—</span>
-                </button>
-
-                <button class="kpi-pill" data-kpi="verified">
-                  <span class="key-head">
-                    <span class="key-led led-mono"></span>
-                    <span class="kpi-pill-title">Verified / ผลแล็บ</span>
-                  </span>
-                  <span class="kpi-pill-val" id="kpiValVerified">—</span>
-                </button>
-
-                <button class="kpi-pill kpi-full active-kpi" data-kpi="all">
-                  <span class="key-head">
-                    <span class="key-led led-dark"></span>
-                    <span class="kpi-pill-title">ทั้งหมด</span>
-                  </span>
-                  <span class="kpi-pill-val" id="kpiValAll">36 (100%)</span>
-                </button>
+            <!-- YouTube Rounded Description & Interactive Stats Panel -->
+            <div class="yt-watch-desc-box">
+              <div class="yt-watch-stats-bar">
+                <span>แสดง <strong id="resultsCountText">36 จาก 36 จุด</strong></span>
+                <span>·</span>
+                <span>โรงงาน 105/106 ตรวจ 752 ผิด 375 แห่ง</span>
+                <span>·</span>
+                <span class="sev-badge">Anti-SLAPP เปิดใช้งาน</span>
               </div>
-            </div>
 
-            <!-- Quiet Monochrome Utility Row -->
-            <div class="kpi-utility-row">
-              <span class="policy-inline-note">ไม่ระบุชื่อบริษัทสาธารณะ · แดงทุกจุดรอผลแล็บ</span>
-              <div class="kpi-utility-btns">
-                <button class="subtle-hw-btn" id="openDataModalBtn">CSV / JSON</button>
-                <button class="subtle-hw-btn" id="quickForwardGuideBtn">Traffy / 1650</button>
+              <!-- Clickable Live KPI Filter Chips -->
+              <div class="yt-home-kpi-chips" id="kpiPillsGrid">
+                <button class="yt-chip kpi-pill active-kpi" data-kpi="all">ทั้งหมด <strong id="kpiValAll">36</strong></button>
+                <button class="yt-chip kpi-pill" data-kpi="red_suspected"><span class="key-led led-red"></span> แดง (สงสัย) <strong id="kpiValRed">—</strong></button>
+                <button class="yt-chip kpi-pill" data-kpi="yellow"><span class="key-led led-amber"></span> เหลือง <strong id="kpiValYellow">—</strong></button>
+                <button class="yt-chip kpi-pill" data-kpi="water_other"><span class="key-led led-blue"></span> น้ำ/กากอื่น <strong id="kpiValWaterOther">—</strong></button>
+                <button class="yt-chip kpi-pill" data-kpi="cleaned"><span class="key-led led-green"></span> เก็บกวาดแล้ว <strong id="kpiValCleaned">—</strong></button>
+                <button class="yt-chip kpi-pill" data-kpi="stale"><span class="key-led led-stale"></span> &gt;3 เดือน <strong id="kpiValStale">—</strong></button>
+                <button class="yt-chip kpi-pill" data-kpi="verified"><span class="key-led led-mono"></span> Verified <strong id="kpiValVerified">—</strong></button>
               </div>
-            </div>
-          </div>
-        </section>
 
-        <!-- Search & Filter Bar (Clean Minimal Control Strip) -->
-        <section class="filter-section">
-          <div class="filter-primary-row">
-            <div class="search-pill-group">
-              <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="7"/>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-              <input type="text" id="searchInput" placeholder="ค้นหาตำบล อำเภอ รหัสจุด หรือคำสำคัญ เช่น ขี้ไก่ สายไฟ..." />
-              <button class="search-submit-btn" id="searchBtn">ค้นหา</button>
-            </div>
+              <!-- Quick Region Jump Chips -->
+              <div class="region-presets-wrap" id="regionPresets" style="margin-bottom:0;"></div>
 
-            <select id="provinceSelect" class="pill-select" aria-label="เลือกจังหวัด">
-              <option value="all">ทุกจังหวัด</option>
-            </select>
-
-            <button class="quick-tag-pill" id="quickRedFreeSoilBtn">ดิน/ปุ๋ยแจกฟรี</button>
-            <button class="quick-tag-pill active" id="quickAllTypesBtn">ทุกประเภท</button>
-
-            <button class="adv-filter-toggle-btn" id="advFilterToggleBtn">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor"/>
-                <line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2" fill="currentColor"/>
-              </svg>
-              <span>ตัวกรอง</span>
-            </button>
-          </div>
-
-          <!-- Expanded Advanced Filter Panel -->
-          <div class="adv-filter-panel" id="advFilterPanel" hidden>
-            <div class="adv-row">
-              <span class="adv-row-label">ระดับ</span>
-              <div class="adv-pills" id="advSeverityPills">
-                <button class="adv-pill active" data-severity="all">ทั้งหมด</button>
-                <button class="adv-pill" data-severity="red_suspected">แดง (สงสัย)</button>
-                <button class="adv-pill" data-severity="yellow">เหลือง</button>
-                <button class="adv-pill" data-severity="water_watch">เฝ้าระวังน้ำ</button>
-                <button class="adv-pill" data-severity="other_industrial">กากอุตสาหกรรมอื่น</button>
-                <button class="adv-pill" data-severity="green">เก็บกวาดแล้ว</button>
-              </div>
-            </div>
-            <div class="adv-row">
-              <span class="adv-row-label">ความเชื่อมั่น</span>
-              <div class="adv-pills" id="advConfidencePills">
-                <button class="adv-pill active" data-confidence="all">ทั้งหมด</button>
-                <button class="adv-pill" data-confidence="verified">verified</button>
-                <button class="adv-pill" data-confidence="lab_result">ผลแล็บ</button>
-                <button class="adv-pill" data-confidence="news_snippet">news snippet</button>
-                <button class="adv-pill" data-confidence="activist_claim">activist claim</button>
-                <button class="adv-pill" data-confidence="citizen_unverified">ชาวบ้านแจ้ง</button>
-              </div>
-            </div>
-            <div class="adv-row">
-              <span class="adv-row-label">สถานะ</span>
-              <div class="adv-controls-inline">
-                <select id="statusSelect" class="pill-select small">
-                  <option value="all">ทุกสถานะ</option>
-                  <option value="reported">แจ้งแล้ว</option>
-                  <option value="forwarded">ส่งต่อแล้ว</option>
-                  <option value="acknowledged">หน่วยงานรับเรื่อง</option>
-                  <option value="inspected">ตรวจแล้ว</option>
-                  <option value="cleaned">เก็บกวาดแล้ว</option>
-                </select>
-                <label class="checkbox-pill">
-                  <input type="checkbox" id="filterBurningOnly" />
-                  <span>มีการเผา</span>
-                </label>
-                <label class="checkbox-pill">
-                  <input type="checkbox" id="filterStaleOnly" />
-                  <span>ไม่อัปเดต &gt;3 เดือน</span>
-                </label>
-                <button class="reset-filter-btn" id="resetFiltersBtn">ล้างตัวกรอง</button>
-              </div>
+              <p style="margin:0;font-size:14px;color:var(--ink-2);">
+                วงประบนแผนที่คือ <strong>ระยะเฝ้าระวังโดยประมาณ</strong> ไม่ใช่ขอบเขตการปนเปื้อนที่วัดได้ (ขยายวงเมื่อมีการเผา) · หมุดสีแดงทุกจุดแสดงเป็น <strong>"แดง (สงสัย) รอตรวจดิน"</strong> และไม่ระบุชื่อบริษัทเอกชนบนหน้าสาธารณะ
+              </p>
             </div>
           </div>
 
-          <div class="results-meta-bar">
-            <div id="resultsCountText" class="mono-meta">แสดง 36 จาก 36 จุด</div>
-            <div class="results-sort-wrap">
-              <label for="sortSelect">เรียง</label>
+          <!-- RIGHT SECONDARY COLUMN: UP NEXT HIGHLIGHT + FILTER CHIPS + RELATED CASES LIST -->
+          <aside class="yt-watch-secondary">
+            <div class="yt-upnext-box" id="homeFeaturedUpNext">
+              <div class="yt-upnext-label">จุดวิกฤตแนะนำ · คลิกดูรายละเอียดเต็ม</div>
+              <div class="yt-upnext-title">ต.เขาไม้แก้ว อ.กบินทร์บุรี จ.ปราจีนบุรี — กองขี้ไก่ผสมกากอุตสาหกรรม Cu ~43 เท่า</div>
+            </div>
+
+            <!-- Horizontal Quick Filter Chips (YouTube Right Rail Chips) -->
+            <div class="yt-rel-chips" id="homeRightChips">
+              <button class="yt-chip active" data-home-chip="all">ทั้งหมด</button>
+              <button class="yt-chip" data-home-chip="red_suspected">แดง (สงสัย)</button>
+              <button class="yt-chip" data-home-chip="free_soil">ดิน/ปุ๋ยแจกฟรี</button>
+              <button class="yt-chip" data-home-chip="prov:ปราจีนบุรี">ปราจีนบุรี</button>
+              <button class="yt-chip" data-home-chip="prov:ฉะเชิงเทรา">ฉะเชิงเทรา</button>
+              <button class="yt-chip" data-home-chip="prov:ชลบุรี">ชลบุรี</button>
+              <button class="yt-chip" data-home-chip="prov:สระแก้ว">สระแก้ว</button>
+              <button class="yt-chip" data-home-chip="stale">&gt;3 เดือน</button>
+            </div>
+
+            <div class="yt-home-sort-row">
+              <select id="provinceSelect" class="sort-select" style="flex:1;">
+                <option value="all">ทุกจังหวัด</option>
+              </select>
               <select id="sortSelect" class="sort-select">
                 <option value="severity">ความรุนแรง</option>
                 <option value="recent">อัปเดตล่าสุด</option>
-                <option value="confirmations">การยืนยันมากสุด</option>
-                <option value="seed">ลำดับจุดตั้งต้น</option>
+                <option value="confirmations">ยืนยันมากสุด</option>
               </select>
             </div>
-          </div>
-        </section>
 
-        <!-- 3-Column Pin Cards Grid -->
-        <section class="cards-grid" id="pinsGrid"></section>
+            <!-- Scrollable YouTube-Style Related Cases List -->
+            <div class="yt-rel-list yt-home-rel-scroll" id="pinsGrid"></div>
+          </aside>
+        </div>
       </div>
     </section>
 
+    <!-- VIEW 1B: ALL ISSUES FEED (YOUTUBE 3-COLUMN VISUAL CARD GRID) -->
+    <section id="view-feed" class="view-section view-page">
+      <div class="container yt-feed-shell">
+        <div class="yt-top-bar">
+          <div class="yt-search-group">
+            <input type="text" id="feedSearchInput" placeholder="ค้นหาปัญหาทั้งหมด เช่น เขาไม้แก้ว ขี้ไก่ ปราจีนบุรี EW-2026-001..." />
+            <button class="yt-search-btn" id="feedSearchBtn" aria-label="ค้นหา">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="7"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+            </button>
+          </div>
+          <div class="yt-top-actions">
+            <select id="feedSortSelect" class="sort-select">
+              <option value="severity">เรียง: ความรุนแรง</option>
+              <option value="recent">เรียง: อัปเดตล่าสุด</option>
+              <option value="confirmations">เรียง: ยืนยันมากสุด</option>
+              <option value="seed">เรียง: ลำดับตั้งต้น</option>
+            </select>
+            <button class="hw-pill-orange" id="feedOpenReportBtn">
+              <span class="rec-dot" aria-hidden="true"></span>
+              <span>+ แจ้งปัญหา</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Horizontal Category & Province Chips (YouTube Chip Bar) -->
+        <div class="yt-chips-bar" id="feedChipsBar">
+          <button class="yt-chip active" data-feed-chip="all">ทั้งหมด</button>
+          <button class="yt-chip" data-feed-chip="red_suspected">แดง (สงสัย) รอตรวจดิน</button>
+          <button class="yt-chip" data-feed-chip="yellow">เหลือง (ซาก/โรงงาน)</button>
+          <button class="yt-chip" data-feed-chip="water_other">เฝ้าระวังน้ำ / กากอื่น</button>
+          <button class="yt-chip" data-feed-chip="free_soil">ดิน/ปุ๋ยแจกฟรี</button>
+          <button class="yt-chip" data-feed-chip="burning">มีการเผา</button>
+          <button class="yt-chip" data-feed-chip="stale">ไม่อัปเดต &gt;3 เดือน</button>
+          <button class="yt-chip" data-feed-chip="prov:ปราจีนบุรี">ปราจีนบุรี</button>
+          <button class="yt-chip" data-feed-chip="prov:ฉะเชิงเทรา">ฉะเชิงเทรา</button>
+          <button class="yt-chip" data-feed-chip="prov:ชลบุรี">ชลบุรี</button>
+          <button class="yt-chip" data-feed-chip="prov:สระแก้ว">สระแก้ว</button>
+          <button class="yt-chip" data-feed-chip="prov:กาฬสินธุ์">กาฬสินธุ์</button>
+          <button class="yt-chip" data-feed-chip="prov:บุรีรัมย์">บุรีรัมย์</button>
+        </div>
+
+        <div class="yt-meta-strip">
+          <span id="feedCountLabel">แสดง 36 จาก 36 จุดเฝ้าระวัง</span>
+          <span class="yt-policy-hint">คลิกการ์ดเพื่อดูหลักฐาน แผนที่ย่อย และส่งต่อ Traffy / 1650</span>
+        </div>
+
+        <!-- 3-Column 16:9 Visual Media Cards Grid -->
+        <div class="yt-grid" id="feedGrid"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 1C: YOUTUBE WATCH-STYLE FULL-PAGE ISSUE DETAIL -->
+    <section id="view-detail" class="view-section view-page">
+      <div class="container yt-watch-shell" id="watchViewContainer"></div>
+    </section>
+
     <!-- VIEW 2: PROVINCE RANKING & CONFLICTING DATA -->
-    <section id="view-ranking" class="view-section">
+    <section id="view-ranking" class="view-section view-page">
       <div class="container ranking-layout">
         <aside class="ranking-sidebar">
           <div class="ranking-sidebar-title">ศูนย์ข้อมูลและจัดอันดับ</div>
@@ -343,23 +335,15 @@
     </section>
 
     <!-- VIEW 3: HEALTH ADVICE & ANTI-SLAPP -->
-    <section id="view-health" class="view-section">
+    <section id="view-health" class="view-section view-page">
       <div class="container" id="healthViewContent"></div>
     </section>
 
     <!-- VIEW 4: ADMIN MODERATION -->
-    <section id="view-admin" class="view-section">
+    <section id="view-admin" class="view-section view-page">
       <div class="container" id="adminViewContent"></div>
     </section>
   </main>
-
-  <!-- ================= FOOTER ================= -->
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-headline">ฟังหน่อย · แจ้งปัญหาทั่วไทย · ฐานข้อมูลตั้งต้น 36 จุด ณ 5 ธ.ค. 2026</div>
-      <div class="footer-sub">เชื่อมต่อช่องทางรัฐผ่าน Traffy Fondue · สายด่วน คพ. 1650 · ECAP (ecap.pcd.go.th)</div>
-    </div>
-  </footer>
 
   <!-- ================= MODAL 1: PIN DETAIL ================= -->
   <div class="modal-backdrop" id="detailModalBackdrop" hidden>
@@ -632,6 +616,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
-  <script type="module" src="./js/app.js?v=5"></script>
+  <script type="module" src="./js/app.js?v=12"></script>
 </body>
 </html>
