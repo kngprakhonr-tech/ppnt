@@ -9,11 +9,24 @@ import re
 import sqlite3
 import base64
 import binascii
+import hashlib
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import RLock
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, redirect, render_template, request, session, send_from_directory, url_for
+
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+except ImportError:
+    pass
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("PPNT_DATABASE", ROOT / "data" / "ppnt.sqlite3"))
@@ -21,6 +34,12 @@ SEED_PATH = ROOT / "data" / "seed_pins.json"
 PRIVATE_SEED_REFS = ROOT / "data" / "private_seed_refs.json"
 LOCK = RLock()
 app = Flask(__name__, static_folder=None)
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("PUBLIC_BASE_URL", "").startswith("https://"),
+)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 BANGKOK = timezone(timedelta(hours=7))
 
@@ -51,6 +70,7 @@ def initialize():
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK(id=1), document TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS votes (client_id TEXT NOT NULL, pin_id TEXT NOT NULL, UNIQUE(client_id, pin_id))")
+        db.execute("CREATE TABLE IF NOT EXISTS web_sessions (session_id TEXT PRIMARY KEY, access_token TEXT NOT NULL, refresh_token TEXT NOT NULL, expires_at INTEGER NOT NULL, user_json TEXT NOT NULL)")
         if db.execute("SELECT 1 FROM app_state WHERE id=1").fetchone():
             document = read_state(db)
             changed = False
@@ -169,6 +189,138 @@ def public_changes_only(current, proposed):
 
 
 initialize()
+
+
+def auth_config():
+    base_url = os.environ.get("SUPABASE_URL", "https://zcsjwyiqpjxemlgryzgb.supabase.co").rstrip("/")
+    api_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
+    return base_url, api_key
+
+
+def auth_callback_url():
+    base = os.environ.get("PUBLIC_BASE_URL", request.url_root.rstrip("/"))
+    return base.rstrip("/") + url_for("auth_callback")
+
+
+def auth_json_request(path, payload, api_key, access_token=None):
+    base_url, _ = auth_config()
+    headers = {"apikey": api_key, "Content-Type": "application/json"}
+    if access_token:
+        headers["Authorization"] = f"Bearer {access_token}"
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(base_url + path, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        app.logger.warning("Supabase Auth request failed: %s", getattr(exc, "code", type(exc).__name__))
+        raise ValueError("Supabase authentication request failed.") from exc
+
+
+def load_auth_session():
+    session_id = session.get("auth_session_id")
+    if not session_id:
+        return None
+    with connect() as db:
+        row = db.execute("SELECT * FROM web_sessions WHERE session_id=?", (session_id,)).fetchone()
+        if not row:
+            session.pop("auth_session_id", None)
+            return None
+        if row["expires_at"] <= int(time.time()) + 30:
+            _, api_key = auth_config()
+            if not api_key:
+                return None
+            try:
+                token = auth_json_request("/auth/v1/token?grant_type=refresh_token", {"refresh_token": row["refresh_token"]}, api_key)
+            except ValueError:
+                db.execute("DELETE FROM web_sessions WHERE session_id=?", (session_id,))
+                session.pop("auth_session_id", None)
+                return None
+            expires_at = int(time.time()) + int(token.get("expires_in", 3600))
+            user = token.get("user") or json.loads(row["user_json"])
+            db.execute("UPDATE web_sessions SET access_token=?, refresh_token=?, expires_at=?, user_json=? WHERE session_id=?",
+                       (token["access_token"], token.get("refresh_token", row["refresh_token"]), expires_at, json.dumps(user), session_id))
+            return {"user": user, "access_token": token["access_token"]}
+        return {"user": json.loads(row["user_json"]), "access_token": row["access_token"]}
+
+
+@app.get("/login")
+def login_page():
+    return render_template("login.html", error=request.args.get("error", ""))
+
+
+@app.get("/auth/google")
+def start_google_auth():
+    _, api_key = auth_config()
+    if not api_key:
+        return redirect(url_for("login_page", error="Login is not configured yet. Set SUPABASE_ANON_KEY in .env."))
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+    state = secrets.token_urlsafe(32)
+    session["oauth_state"] = state
+    session["oauth_verifier"] = verifier
+    callback = auth_callback_url() + "?" + urllib.parse.urlencode({"state": state})
+    params = urllib.parse.urlencode({
+        "provider": "google", "redirect_to": callback,
+        "code_challenge": challenge, "code_challenge_method": "s256", "apikey": api_key,
+    })
+    base_url, _ = auth_config()
+    return redirect(f"{base_url}/auth/v1/authorize?{params}")
+
+
+@app.get("/auth/callback")
+def auth_callback():
+    provider_error = request.args.get("error_description") or request.args.get("error")
+    if provider_error:
+        return redirect(url_for("login_page", error="Google sign-in did not complete. Please try again."))
+    state = request.args.get("state", "")
+    expected_state = session.pop("oauth_state", "")
+    verifier = session.pop("oauth_verifier", "")
+    code = request.args.get("code", "")
+    if not state or not hmac.compare_digest(state, expected_state) or not verifier or not code:
+        return redirect(url_for("login_page", error="Sign-in verification failed. Please try again."))
+    _, api_key = auth_config()
+    if not api_key:
+        return redirect(url_for("login_page", error="Login is not configured yet."))
+    try:
+        token = auth_json_request("/auth/v1/token?grant_type=pkce", {"auth_code": code, "code_verifier": verifier}, api_key)
+    except ValueError:
+        return redirect(url_for("login_page", error="Could not finish sign-in. Please try again."))
+    if not token.get("access_token") or not token.get("refresh_token") or not token.get("user"):
+        return redirect(url_for("login_page", error="The sign-in provider returned an incomplete session."))
+    session_id = secrets.token_urlsafe(32)
+    expires_at = int(time.time()) + int(token.get("expires_in", 3600))
+    with connect() as db:
+        db.execute("INSERT INTO web_sessions(session_id, access_token, refresh_token, expires_at, user_json) VALUES(?, ?, ?, ?, ?)",
+                   (session_id, token["access_token"], token["refresh_token"], expires_at, json.dumps(token["user"])))
+    session.clear()
+    session["auth_session_id"] = session_id
+    return redirect(url_for("login_page", signed_in="1"))
+
+
+@app.get("/auth/me")
+def auth_me():
+    current = load_auth_session()
+    return jsonify({"authenticated": bool(current), "user": current["user"] if current else None})
+
+
+@app.post("/auth/logout")
+def auth_logout():
+    session_id = session.pop("auth_session_id", None)
+    if session_id:
+        with connect() as db:
+            row = db.execute("SELECT access_token FROM web_sessions WHERE session_id=?", (session_id,)).fetchone()
+            db.execute("DELETE FROM web_sessions WHERE session_id=?", (session_id,))
+        _, api_key = auth_config()
+        if row and api_key:
+            try:
+                base_url, _ = auth_config()
+                req = urllib.request.Request(base_url + "/auth/v1/logout", headers={"apikey": api_key, "Authorization": f"Bearer {row['access_token']}"}, method="POST")
+                with urllib.request.urlopen(req, timeout=10):
+                    pass
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
+                app.logger.info("Supabase logout could not be reached; local session was cleared.")
+    return jsonify({"ok": True})
 
 
 @app.get("/")

@@ -10,7 +10,8 @@ Requires Python 3.9 or newer.
 py -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:PPNT_ADMIN_TOKEN = "choose-a-long-private-token"
+Copy-Item .env.example .env
+# Edit .env and set SUPABASE_ANON_KEY, FLASK_SECRET_KEY, and PPNT_ADMIN_TOKEN.
 python app.py
 ```
 
@@ -18,11 +19,27 @@ Open <http://127.0.0.1:5000>. The database is created at `data/ppnt.sqlite3` on 
 
 Optional internal notes for the 36 seed pins can be kept in `data/private_seed_refs.json` as a JSON object mapping pin IDs to notes. Git ignores this file, and the Flask server merges it into the private admin data. If the file is absent, public reporting still works and those seed-note cells are blank.
 
+## Google sign-in
+
+Open <http://127.0.0.1:5000/login> for the separate sign-in page. First-time Google sign-in creates a Supabase Auth user when sign-ups are enabled. The existing dashboard frontend is not changed.
+
+To enable Google sign-in:
+
+1. In Supabase **Authentication → Sign In / Providers → Google**, enable Google and add the OAuth Client ID and Client Secret from Google Cloud.
+2. In Google Cloud, add `https://zcsjwyiqpjxemlgryzgb.supabase.co/auth/v1/callback` as an authorized redirect URI.
+3. In Supabase **Authentication → URL Configuration**, allow `http://127.0.0.1:5000/auth/callback` as a redirect URL.
+4. Put the project's publishable (or legacy anon) API key in `SUPABASE_ANON_KEY` in `.env`. Set `PUBLIC_BASE_URL` to your public HTTPS origin after deployment, then allow its `/auth/callback` URL in Supabase.
+
+The Flask app stores OAuth tokens in its SQLite database and gives the browser only a random session cookie. Set a stable, long random `FLASK_SECRET_KEY` for the server so sessions remain valid across restarts. Do not commit `.env` or any Google Client Secret.
+
 To use a different database file, set `PPNT_DATABASE` to its path. Set `PPNT_HOST` and `PPNT_PORT` to change the bind address and port.
 
 ## API
 
 - `GET /api/health` — server status and whether admin access is configured
+- `GET /login` — separate Google sign-in/create-account page
+- `GET /auth/me` — current Supabase user, if signed in
+- `POST /auth/logout` — clear the current session
 - `GET /api/state` — public pins, with internal company references removed
 - `PUT /api/state` — save public submissions and allowed community updates; moderation changes require the admin token in `X-Admin-Token`
 - `GET /api/admin/state` — moderation queue, internal fields, and audit log (admin token required)
