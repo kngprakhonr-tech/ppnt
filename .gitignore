@@ -7,4 +7,7 @@ uploads/
 .env
 .env.*
 !.env.example
+.secrets/
+firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
 data/private_seed_refs.json

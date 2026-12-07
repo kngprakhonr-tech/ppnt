@@ -9,17 +9,13 @@ import re
 import sqlite3
 import base64
 import binascii
-import hashlib
 import secrets
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import RLock
 
-from flask import Flask, jsonify, redirect, render_template, request, session, send_from_directory, url_for
+from flask import Flask, jsonify, make_response, redirect, render_template, request, send_from_directory, url_for
 
 try:
     from dotenv import load_dotenv
@@ -42,6 +38,47 @@ app.config.update(
 )
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 BANGKOK = timezone(timedelta(hours=7))
+FIREBASE_SESSION_COOKIE = "ppnt_firebase_session"
+FIREBASE_SESSION_DURATION = timedelta(days=5)
+FIREBASE_RECENT_AUTH_SECONDS = 5 * 60
+
+
+def firebase_mode():
+    return os.environ.get("PPNT_TESTING") != "1" and bool(os.environ.get("FIREBASE_DATABASE_URL", "").strip())
+
+
+def firebase_services():
+    """Return Firebase Admin auth/database services, or raise a setup error."""
+    project_id = os.environ.get("FIREBASE_PROJECT_ID", "").strip()
+    database_url = os.environ.get("FIREBASE_DATABASE_URL", "").strip()
+    if not project_id or not database_url:
+        raise RuntimeError("Set FIREBASE_PROJECT_ID and FIREBASE_DATABASE_URL to enable Firebase.")
+    credentials_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    credential_file = Path(credentials_path).expanduser() if credentials_path else None
+    if credential_file and not credential_file.is_absolute():
+        credential_file = ROOT / credential_file
+    if credential_file and not credential_file.is_file():
+        raise RuntimeError("The Firebase Admin credential file was not found.")
+    try:
+        import firebase_admin
+        from firebase_admin import auth as firebase_auth, credentials, db as firebase_db
+    except ImportError as exc:
+        raise RuntimeError("Install the Firebase Admin SDK with: python -m pip install -r requirements.txt") from exc
+    try:
+        firebase_app = firebase_admin.get_app("ppnt")
+    except ValueError:
+        credential = credentials.Certificate(str(credential_file)) if credential_file else credentials.ApplicationDefault()
+        firebase_app = firebase_admin.initialize_app(
+            credential,
+            {"projectId": project_id, "databaseURL": database_url},
+            name="ppnt",
+        )
+    return firebase_auth, firebase_db, firebase_app
+
+
+def firebase_ref(path="/"):
+    _, firebase_db, firebase_app = firebase_services()
+    return firebase_db.reference(path, app=firebase_app)
 
 
 def connect():
@@ -66,42 +103,119 @@ def audit(actor, action, pin_id, detail):
 
 
 def initialize():
-    refs = json.loads(PRIVATE_SEED_REFS.read_text(encoding="utf-8")) if PRIVATE_SEED_REFS.exists() else {}
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK(id=1), document TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS votes (client_id TEXT NOT NULL, pin_id TEXT NOT NULL, UNIQUE(client_id, pin_id))")
-        db.execute("CREATE TABLE IF NOT EXISTS web_sessions (session_id TEXT PRIMARY KEY, access_token TEXT NOT NULL, refresh_token TEXT NOT NULL, expires_at INTEGER NOT NULL, user_json TEXT NOT NULL)")
-        if db.execute("SELECT 1 FROM app_state WHERE id=1").fetchone():
-            document = read_state(db)
-            changed = False
-            for pin in document["pins"]:
-                if pin.get("id") in refs and not pin.get("adminCompanyRef"):
-                    pin["adminCompanyRef"] = refs[pin["id"]]
-                    changed = True
-            if changed:
-                write_state(db, document)
+        if firebase_mode():
             return
-        pins = json.loads(SEED_PATH.read_text(encoding="utf-8"))
-        for pin in pins:
-            if pin.get("id") in refs:
+        initialize_local_state(db)
+
+
+def initialize_local_state(db):
+    refs = json.loads(PRIVATE_SEED_REFS.read_text(encoding="utf-8")) if PRIVATE_SEED_REFS.exists() else {}
+    if db.execute("SELECT 1 FROM app_state WHERE id=1").fetchone():
+        document = read_state(db)
+        changed = False
+        for pin in document["pins"]:
+            if pin.get("id") in refs and not pin.get("adminCompanyRef"):
                 pin["adminCompanyRef"] = refs[pin["id"]]
-        document = {
-            "pins": pins,
-            "pendingQueue": [],
-            "auditLog": [audit("ระบบ", "นำเข้าจุดตั้งต้น", "EW-2026-001..036", "นำเข้าจุดตั้งต้นจากชุดข้อมูลโครงการ")],
-        }
-        db.execute("INSERT INTO app_state(id, document) VALUES(1, ?)", (json.dumps(document, ensure_ascii=False),))
+                changed = True
+        if changed:
+            write_state(document, db)
+        return
+    pins = json.loads(SEED_PATH.read_text(encoding="utf-8"))
+    for pin in pins:
+        if pin.get("id") in refs:
+            pin["adminCompanyRef"] = refs[pin["id"]]
+    document = {
+        "pins": pins,
+        "pendingQueue": [],
+        "auditLog": [audit("ระบบ", "นำเข้าจุดตั้งต้น", "EW-2026-001..036", "นำเข้าจุดตั้งต้นจากชุดข้อมูลโครงการ")],
+    }
+    db.execute("INSERT INTO app_state(id, document) VALUES(1, ?)", (json.dumps(document, ensure_ascii=False),))
 
 
 def read_state(db=None):
+    if firebase_mode() and db is None:
+        with LOCK:
+            document = firebase_ref("app_state/current").get()
+            if document is None:
+                document = bootstrap_firebase_state()
+            return document
     if db is None:
         with connect() as conn:
-            return json.loads(conn.execute("SELECT document FROM app_state WHERE id=1").fetchone()[0])
-    return json.loads(db.execute("SELECT document FROM app_state WHERE id=1").fetchone()[0])
+            return read_state(conn)
+    row = db.execute("SELECT document FROM app_state WHERE id=1").fetchone()
+    if row is None:
+        initialize_local_state(db)
+        row = db.execute("SELECT document FROM app_state WHERE id=1").fetchone()
+    return json.loads(row[0])
 
 
-def write_state(db, document):
+def write_state(document, db=None):
+    if firebase_mode() and db is None:
+        firebase_ref("app_state/current").set(document)
+        return
+    if db is None:
+        with connect() as conn:
+            write_state(document, conn)
+        return
     db.execute("UPDATE app_state SET document=? WHERE id=1", (json.dumps(document, ensure_ascii=False),))
+
+
+def bootstrap_firebase_state():
+    """Seed Firebase once, importing the existing local dataset when available."""
+    ref = firebase_ref("app_state/current")
+    document = ref.get()
+    if document is not None:
+        return document
+    with connect() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK(id=1), document TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS votes (client_id TEXT NOT NULL, pin_id TEXT NOT NULL, UNIQUE(client_id, pin_id))")
+        row = db.execute("SELECT document FROM app_state WHERE id=1").fetchone()
+        if row:
+            document = json.loads(row[0])
+        else:
+            refs = json.loads(PRIVATE_SEED_REFS.read_text(encoding="utf-8")) if PRIVATE_SEED_REFS.exists() else {}
+            pins = json.loads(SEED_PATH.read_text(encoding="utf-8"))
+            for pin in pins:
+                if pin.get("id") in refs:
+                    pin["adminCompanyRef"] = refs[pin["id"]]
+            document = {
+                "pins": pins,
+                "pendingQueue": [],
+                "auditLog": [audit("ระบบ", "นำเข้าจุดตั้งต้น", "EW-2026-001..036", "นำเข้าจุดตั้งต้นจากชุดข้อมูลโครงการ")],
+            }
+        ref.set(document)
+        local_votes = db.execute("SELECT client_id, pin_id FROM votes").fetchall()
+        if local_votes and firebase_ref("votes").get() is None:
+            votes = {}
+            for vote in local_votes:
+                votes.setdefault(vote["client_id"], {})[vote["pin_id"]] = True
+            firebase_ref("votes").set(votes)
+        return document
+
+
+def record_vote(client_id, pin_id):
+    if firebase_mode():
+        vote_ref = firebase_ref(f"votes/{client_id}/{pin_id}")
+        claim = secrets.token_urlsafe(16)
+        result = vote_ref.transaction(lambda value: value or claim)
+        return result == claim
+    with connect() as db:
+        try:
+            db.execute("INSERT INTO votes(client_id, pin_id) VALUES(?, ?)", (client_id, pin_id))
+            return True
+        except sqlite3.IntegrityError:
+            return False
+
+
+def clear_votes():
+    if firebase_mode():
+        firebase_ref("votes").delete()
+        return
+    with connect() as db:
+        db.execute("DELETE FROM votes")
 
 
 def public_pin(pin):
@@ -191,136 +305,93 @@ def public_changes_only(current, proposed):
 initialize()
 
 
-def auth_config():
-    base_url = os.environ.get("SUPABASE_URL", "https://zcsjwyiqpjxemlgryzgb.supabase.co").rstrip("/")
-    api_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
-    return base_url, api_key
-
-
-def auth_callback_url():
-    base = os.environ.get("PUBLIC_BASE_URL", request.url_root.rstrip("/"))
-    return base.rstrip("/") + url_for("auth_callback")
-
-
-def auth_json_request(path, payload, api_key, access_token=None):
-    base_url, _ = auth_config()
-    headers = {"apikey": api_key, "Content-Type": "application/json"}
-    if access_token:
-        headers["Authorization"] = f"Bearer {access_token}"
-    body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(base_url + path, data=body, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=15) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        app.logger.warning("Supabase Auth request failed: %s", getattr(exc, "code", type(exc).__name__))
-        raise ValueError("Supabase authentication request failed.") from exc
-
-
-def load_auth_session():
-    session_id = session.get("auth_session_id")
-    if not session_id:
-        return None
-    with connect() as db:
-        row = db.execute("SELECT * FROM web_sessions WHERE session_id=?", (session_id,)).fetchone()
-        if not row:
-            session.pop("auth_session_id", None)
-            return None
-        if row["expires_at"] <= int(time.time()) + 30:
-            _, api_key = auth_config()
-            if not api_key:
-                return None
-            try:
-                token = auth_json_request("/auth/v1/token?grant_type=refresh_token", {"refresh_token": row["refresh_token"]}, api_key)
-            except ValueError:
-                db.execute("DELETE FROM web_sessions WHERE session_id=?", (session_id,))
-                session.pop("auth_session_id", None)
-                return None
-            expires_at = int(time.time()) + int(token.get("expires_in", 3600))
-            user = token.get("user") or json.loads(row["user_json"])
-            db.execute("UPDATE web_sessions SET access_token=?, refresh_token=?, expires_at=?, user_json=? WHERE session_id=?",
-                       (token["access_token"], token.get("refresh_token", row["refresh_token"]), expires_at, json.dumps(user), session_id))
-            return {"user": user, "access_token": token["access_token"]}
-        return {"user": json.loads(row["user_json"]), "access_token": row["access_token"]}
+def firebase_web_config():
+    project_id = os.environ.get("FIREBASE_PROJECT_ID", "").strip()
+    config = {
+        "apiKey": os.environ.get("FIREBASE_API_KEY", "").strip(),
+        "authDomain": os.environ.get("FIREBASE_AUTH_DOMAIN", "").strip(),
+        "projectId": project_id,
+        "appId": os.environ.get("FIREBASE_APP_ID", "").strip(),
+    }
+    return config if all(config.values()) else None
 
 
 @app.get("/login")
 def login_page():
-    return render_template("login.html", error=request.args.get("error", ""))
+    return render_template(
+        "login.html",
+        error=request.args.get("error", ""),
+        firebase_config=firebase_web_config(),
+    )
 
 
 @app.get("/auth/google")
 def start_google_auth():
-    _, api_key = auth_config()
-    if not api_key:
-        return redirect(url_for("login_page", error="Login is not configured yet. Set SUPABASE_ANON_KEY in .env."))
-    verifier = secrets.token_urlsafe(64)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
-    state = secrets.token_urlsafe(32)
-    session["oauth_state"] = state
-    session["oauth_verifier"] = verifier
-    callback = auth_callback_url() + "?" + urllib.parse.urlencode({"state": state})
-    params = urllib.parse.urlencode({
-        "provider": "google", "redirect_to": callback,
-        "code_challenge": challenge, "code_challenge_method": "s256", "apikey": api_key,
-    })
-    base_url, _ = auth_config()
-    return redirect(f"{base_url}/auth/v1/authorize?{params}")
+    return redirect(url_for("login_page"))
 
 
-@app.get("/auth/callback")
-def auth_callback():
-    provider_error = request.args.get("error_description") or request.args.get("error")
-    if provider_error:
-        return redirect(url_for("login_page", error="Google sign-in did not complete. Please try again."))
-    state = request.args.get("state", "")
-    expected_state = session.pop("oauth_state", "")
-    verifier = session.pop("oauth_verifier", "")
-    code = request.args.get("code", "")
-    if not state or not hmac.compare_digest(state, expected_state) or not verifier or not code:
-        return redirect(url_for("login_page", error="Sign-in verification failed. Please try again."))
-    _, api_key = auth_config()
-    if not api_key:
-        return redirect(url_for("login_page", error="Login is not configured yet."))
+@app.post("/auth/session")
+def create_auth_session():
+    body = request.get_json(silent=True) or {}
+    id_token = body.get("idToken", "")
+    if not isinstance(id_token, str) or not id_token or len(id_token) > 20_000:
+        return error("A valid Firebase sign-in token is required.", 400)
     try:
-        token = auth_json_request("/auth/v1/token?grant_type=pkce", {"auth_code": code, "code_verifier": verifier}, api_key)
-    except ValueError:
-        return redirect(url_for("login_page", error="Could not finish sign-in. Please try again."))
-    if not token.get("access_token") or not token.get("refresh_token") or not token.get("user"):
-        return redirect(url_for("login_page", error="The sign-in provider returned an incomplete session."))
-    session_id = secrets.token_urlsafe(32)
-    expires_at = int(time.time()) + int(token.get("expires_in", 3600))
-    with connect() as db:
-        db.execute("INSERT INTO web_sessions(session_id, access_token, refresh_token, expires_at, user_json) VALUES(?, ?, ?, ?, ?)",
-                   (session_id, token["access_token"], token["refresh_token"], expires_at, json.dumps(token["user"])))
-    session.clear()
-    session["auth_session_id"] = session_id
-    return redirect(url_for("login_page", signed_in="1"))
+        firebase_auth, _, _ = firebase_services()
+        decoded = firebase_auth.verify_id_token(id_token, check_revoked=True)
+        auth_time = int(decoded.get("auth_time", 0))
+        if not auth_time or time.time() - auth_time > FIREBASE_RECENT_AUTH_SECONDS or auth_time - time.time() > 60:
+            return error("Please complete Google sign-in again, then retry.", 401)
+        cookie = firebase_auth.create_session_cookie(id_token, expires_in=FIREBASE_SESSION_DURATION)
+    except RuntimeError:
+        return error("Firebase is not configured on this server.", 503)
+    except Exception as exc:
+        app.logger.info("Firebase sign-in session could not be created: %s", type(exc).__name__)
+        return error("Could not verify your Firebase sign-in. Please try again.", 401)
+    response = make_response(jsonify({"ok": True, "user": public_user(decoded)}))
+    response.set_cookie(
+        FIREBASE_SESSION_COOKIE,
+        cookie,
+        max_age=int(FIREBASE_SESSION_DURATION.total_seconds()),
+        httponly=True,
+        secure=os.environ.get("PUBLIC_BASE_URL", request.url_root).startswith("https://"),
+        samesite="Lax",
+        path="/",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def public_user(decoded):
+    return {
+        "uid": decoded.get("uid"),
+        "email": decoded.get("email"),
+        "name": decoded.get("name"),
+        "picture": decoded.get("picture"),
+    }
 
 
 @app.get("/auth/me")
 def auth_me():
-    current = load_auth_session()
-    return jsonify({"authenticated": bool(current), "user": current["user"] if current else None})
+    cookie = request.cookies.get(FIREBASE_SESSION_COOKIE, "")
+    if not cookie:
+        return jsonify({"authenticated": False, "user": None})
+    try:
+        firebase_auth, _, _ = firebase_services()
+        decoded = firebase_auth.verify_session_cookie(cookie, check_revoked=True)
+    except Exception:
+        response = make_response(jsonify({"authenticated": False, "user": None}))
+        response.delete_cookie(FIREBASE_SESSION_COOKIE, path="/", samesite="Lax")
+        return response
+    return jsonify({"authenticated": True, "user": public_user(decoded)})
 
 
 @app.post("/auth/logout")
 def auth_logout():
-    session_id = session.pop("auth_session_id", None)
-    if session_id:
-        with connect() as db:
-            row = db.execute("SELECT access_token FROM web_sessions WHERE session_id=?", (session_id,)).fetchone()
-            db.execute("DELETE FROM web_sessions WHERE session_id=?", (session_id,))
-        _, api_key = auth_config()
-        if row and api_key:
-            try:
-                base_url, _ = auth_config()
-                req = urllib.request.Request(base_url + "/auth/v1/logout", headers={"apikey": api_key, "Authorization": f"Bearer {row['access_token']}"}, method="POST")
-                with urllib.request.urlopen(req, timeout=10):
-                    pass
-            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError):
-                app.logger.info("Supabase logout could not be reached; local session was cleared.")
-    return jsonify({"ok": True})
+    response = make_response(jsonify({"ok": True}))
+    response.delete_cookie(FIREBASE_SESSION_COOKIE, path="/", samesite="Lax")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/")
@@ -331,7 +402,19 @@ def index():
 @app.get("/<path:filename>")
 def static_files(filename):
     target = (ROOT / filename).resolve()
-    if ROOT not in target.parents or not target.is_file() or target.name in {"app.py", "ppnt.sqlite3", "seed_pins.json"}:
+    relative_parts = Path(filename.replace("\\", "/")).parts
+    blocked_names = {
+        "app.py", "ppnt.sqlite3", "seed_pins.json", "private_seed_refs.json",
+        ".env", ".env.example", "firebase-adminsdk.json",
+    }
+    if (
+        ROOT not in target.parents
+        or not target.is_file()
+        or target.name in blocked_names
+        or "firebase-adminsdk" in target.name.lower()
+        or any(part.startswith(".") for part in relative_parts)
+        or target.suffix in {".sqlite", ".sqlite3", ".db"}
+    ):
         return error("Not found", 404)
     if filename.replace("\\", "/") == "data/seedData.js":
         source = target.read_text(encoding="utf-8")
@@ -342,7 +425,12 @@ def static_files(filename):
 
 @app.get("/api/health")
 def health():
-    return jsonify({"ok": True, "adminConfigured": bool(os.environ.get("PPNT_ADMIN_TOKEN"))})
+    return jsonify({
+        "ok": True,
+        "adminConfigured": bool(os.environ.get("PPNT_ADMIN_TOKEN")),
+        "dataStore": "firebase-realtime-database" if firebase_mode() else "local-demo",
+        "firebaseAuthConfigured": bool(firebase_web_config()),
+    })
 
 
 @app.get("/api/state")
@@ -353,8 +441,8 @@ def get_public_state():
 @app.put("/api/state")
 def update_state():
     proposed = request.get_json(silent=True)
-    with LOCK, connect() as db:
-        current = read_state(db)
+    with LOCK:
+        current = read_state()
         if not admin_required():
             if not public_changes_only(current, proposed):
                 return error("This change requires admin access.", 403)
@@ -395,7 +483,7 @@ def update_state():
             current["pins"] = proposed["pins"]
             current["pendingQueue"] = proposed.get("pendingQueue", current["pendingQueue"])
             current["auditLog"] = proposed.get("auditLog", current["auditLog"])
-        write_state(db, current)
+        write_state(current)
     return jsonify(public_state(current))
 
 
@@ -412,19 +500,17 @@ def confirm_pin(pin_id):
     client_id = body.get("clientId", "")
     if not isinstance(client_id, str) or not re.fullmatch(r"[A-Za-z0-9-]{20,64}", client_id):
         return error("Invalid client ID.", 400)
-    with LOCK, connect() as db:
-        document = read_state(db)
+    with LOCK:
+        document = read_state()
         pin = next((item for item in document["pins"] if item.get("id") == pin_id), None)
         if not pin:
             return error("Pin not found.", 404)
-        try:
-            db.execute("INSERT INTO votes(client_id, pin_id) VALUES(?, ?)", (client_id, pin_id))
-        except sqlite3.IntegrityError:
+        if not record_vote(client_id, pin_id):
             return jsonify({"alreadyVoted": True, "pin": public_pin(pin)})
         pin["confirmations"] = int(pin.get("confirmations", 0)) + 1
         pin["lastUpdated"] = now_date()
         document["auditLog"].insert(0, audit("ประชาชน", "ยืนยันจุดยังอยู่", pin_id, f"ยอดยืนยันรวม {pin['confirmations']}"))
-        write_state(db, document)
+        write_state(document)
     return jsonify({"alreadyVoted": False, "pin": public_pin(pin)})
 
 
@@ -435,10 +521,10 @@ def put_admin_state():
     proposed = request.get_json(silent=True)
     if not isinstance(proposed, dict) or not isinstance(proposed.get("pins"), list) or not isinstance(proposed.get("pendingQueue"), list):
         return error("Invalid state document.", 400)
-    with LOCK, connect() as db:
-        previous = read_state(db)
+    with LOCK:
+        previous = read_state()
         proposed["auditLog"] = proposed.get("auditLog", previous["auditLog"])
-        write_state(db, proposed)
+        write_state(proposed)
     return jsonify(proposed)
 
 
@@ -446,10 +532,10 @@ def put_admin_state():
 def reset_demo():
     if not admin_required():
         return error("Admin access is not configured or the token is incorrect.", 401)
-    with LOCK, connect() as db:
-        db.execute("DELETE FROM votes")
+    with LOCK:
+        clear_votes()
         document = {"pins": json.loads(SEED_PATH.read_text(encoding="utf-8")), "pendingQueue": [], "auditLog": [audit("ผู้ดูแล", "รีเซ็ตข้อมูล", "ทั้งหมด", "คืนค่าจุดตั้งต้น")]}
-        write_state(db, document)
+        write_state(document)
     return jsonify(document)
 
 

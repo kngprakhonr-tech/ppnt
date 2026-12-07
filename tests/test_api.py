@@ -8,6 +8,8 @@ from pathlib import Path
 TEST_ROOT = Path(tempfile.mkdtemp(prefix="ppnt-tests-"))
 os.environ["PPNT_DATABASE"] = str(TEST_ROOT / "test.sqlite3")
 os.environ["PPNT_ADMIN_TOKEN"] = "test-admin-token"
+os.environ["PPNT_TESTING"] = "1"
+os.environ["FIREBASE_DATABASE_URL"] = ""
 
 import app as backend
 
@@ -23,6 +25,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(pins), 36)
         self.assertTrue(all("adminCompanyRef" not in pin for pin in pins))
         self.assertEqual(self.client.get("/data/seed_pins.json").status_code, 404)
+        self.assertEqual(self.client.get("/data/private_seed_refs.json").status_code, 404)
+        self.assertEqual(self.client.get("/.env").status_code, 404)
+        self.assertEqual(self.client.get("/.secrets/firebase-adminsdk.json").status_code, 404)
         seed_module = self.client.get("/data/seedData.js").get_data(as_text=True)
         self.assertNotIn("adminCompanyRef:", seed_module)
 
@@ -81,6 +86,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/admin/reset", headers=headers).status_code, 200)
         repeated = self.client.post("/api/pins/EW-2026-001/confirm", json={"clientId": client_id})
         self.assertFalse(repeated.get_json()["alreadyVoted"])
+
+    def test_health_marks_tests_as_local_demo_storage(self):
+        result = self.client.get("/api/health").get_json()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["dataStore"], "local-demo")
 
 
 if __name__ == "__main__":

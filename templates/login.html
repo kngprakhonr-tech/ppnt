@@ -13,6 +13,7 @@
     p { color: #52675f; }
     .google, button { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #cdd9d2; border-radius: 10px; background: white; color: #18352d; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
     .google:hover, button:hover { background: #f7faf8; }
+    .google:disabled { cursor: wait; opacity: .65; }
     .google-mark { width: 20px; height: 20px; display: inline-grid; place-items: center; color: #4285f4; font-weight: 800; }
     .hint, #account { font-size: 14px; }
     .message { margin: 18px 0; padding: 12px; border-radius: 8px; background: #fff4e5; color: #704710; }
@@ -26,35 +27,106 @@
     <h1>Sign in to PPNT</h1>
     <p>Use your Google account to sign in. Your first sign-in creates your account automatically.</p>
     {% if error %}<div class="message" role="alert">{{ error }}</div>{% endif %}
+    {% if not firebase_config %}
+      <div class="message" role="alert">Login is not configured yet. Add the Firebase web app settings to your local .env file.</div>
+    {% endif %}
+    <div id="notice" class="message" role="status" hidden></div>
     <div id="success" class="message success" role="status" hidden>You're signed in.</div>
     <div id="account" hidden></div>
-    <a id="google" class="google" href="{{ url_for('start_google_auth') }}">
+    <button id="google" class="google" type="button" {% if not firebase_config %}disabled{% endif %}>
       <span class="google-mark" aria-hidden="true">G</span>
       Continue with Google
-    </a>
+    </button>
     <button id="logout" type="button" hidden>Sign out</button>
     <p class="hint">New here? No separate password is needed. Google sign-in creates your PPNT account on your first visit.</p>
     <a class="back" href="/">Back to the dashboard</a>
   </main>
-  <script>
-    (async () => {
+  {% if firebase_config %}
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, getRedirectResult,
+      signInWithPopup, signInWithRedirect, signOut
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+    const firebaseConfig = {{ firebase_config | tojson }};
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+    const googleButton = document.getElementById("google");
+    const notice = document.getElementById("notice");
+
+    function showError(message) {
+      notice.textContent = message;
+      notice.hidden = false;
+    }
+
+    async function createServerSession(user) {
+      googleButton.disabled = true;
+      googleButton.textContent = "Finishing sign-in…";
       try {
-        const response = await fetch("{{ url_for('auth_me') }}", { credentials: "same-origin" });
+        const idToken = await user.getIdToken();
+        const response = await fetch("/auth/session", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken })
+        });
         const result = await response.json();
-        if (result.authenticated) {
-          document.getElementById("google").hidden = true;
-          document.getElementById("logout").hidden = false;
-          const account = document.getElementById("account");
-          account.textContent = result.user.email || result.user.user_metadata?.full_name || "Signed in";
-          account.hidden = false;
-          if (new URLSearchParams(location.search).has("signed_in")) document.getElementById("success").hidden = false;
+        if (!response.ok) throw new Error(result.error || "Could not finish sign-in.");
+        await signOut(auth);
+        location.assign("/login?signed_in=1");
+      } catch (error) {
+        googleButton.disabled = false;
+        googleButton.innerHTML = '<span class="google-mark" aria-hidden="true">G</span>Continue with Google';
+        showError(error.message || "Could not finish sign-in. Please try again.");
+      }
+    }
+
+    try {
+      const redirectResult = await getRedirectResult(auth);
+      if (redirectResult?.user) await createServerSession(redirectResult.user);
+    } catch (_) {
+      showError("Google sign-in could not finish. Please try again.");
+    }
+
+    try {
+      const response = await fetch("/auth/me", { credentials: "same-origin", cache: "no-store" });
+      const result = await response.json();
+      if (result.authenticated) {
+        googleButton.hidden = true;
+        document.getElementById("logout").hidden = false;
+        const account = document.getElementById("account");
+        account.textContent = result.user.email || result.user.name || "Signed in";
+        account.hidden = false;
+        if (new URLSearchParams(location.search).has("signed_in")) document.getElementById("success").hidden = false;
+      }
+    } catch (_) { /* The sign-in button remains available if the status check fails. */ }
+
+    googleButton.addEventListener("click", async () => {
+      notice.hidden = true;
+      googleButton.disabled = true;
+      try {
+        const result = await signInWithPopup(auth, provider);
+        await createServerSession(result.user);
+      } catch (error) {
+        if (error.code === "auth/popup-blocked") {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (_) { /* Show the same simple sign-in error below. */ }
         }
-      } catch (_) { /* The page remains usable if the status check is temporarily unavailable. */ }
-      document.getElementById("logout").addEventListener("click", async () => {
-        await fetch("{{ url_for('auth_logout') }}", { method: "POST", credentials: "same-origin" });
-        location.assign("{{ url_for('login_page') }}");
-      });
-    })();
+        googleButton.disabled = false;
+        showError("Google sign-in did not complete. Please try again.");
+      }
+    });
+
+    document.getElementById("logout").addEventListener("click", async () => {
+      await signOut(auth).catch(() => {});
+      await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
+      location.assign("/login");
+    });
   </script>
+  {% endif %}
 </body>
 </html>

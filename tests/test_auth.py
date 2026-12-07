@@ -1,7 +1,10 @@
 import os
-import urllib.parse
+import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+os.environ["PPNT_TESTING"] = "1"
+os.environ["FIREBASE_DATABASE_URL"] = ""
 
 import app as backend
 
@@ -10,54 +13,90 @@ class AuthTests(unittest.TestCase):
     def setUp(self):
         self.client = backend.app.test_client()
 
-    def test_login_page_is_separate_and_renders_google_and_create_account_copy(self):
-        response = self.client.get("/login")
+    def test_login_page_is_separate_and_shows_setup_help_when_unconfigured(self):
+        with patch.dict(os.environ, {
+            "FIREBASE_API_KEY": "",
+            "FIREBASE_AUTH_DOMAIN": "",
+            "FIREBASE_PROJECT_ID": "",
+            "FIREBASE_APP_ID": "",
+        }, clear=False):
+            response = self.client.get("/login")
+        html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Continue with Google", response.get_data(as_text=True))
-        self.assertIn("creates your account", response.get_data(as_text=True))
+        self.assertIn("Continue with Google", html)
+        self.assertIn("Add the Firebase web app settings", html)
+        self.assertNotIn("supabase", html.lower())
 
-    def test_google_start_uses_supabase_pkce_and_callback_state(self):
-        with patch.dict(os.environ, {"SUPABASE_ANON_KEY": "test-publishable-key"}):
-            response = self.client.get("/auth/google")
+    def test_login_page_passes_only_public_firebase_web_config(self):
+        settings = {
+            "FIREBASE_API_KEY": "public-api-key",
+            "FIREBASE_AUTH_DOMAIN": "ppnt-example.firebaseapp.com",
+            "FIREBASE_PROJECT_ID": "ppnt-example",
+            "FIREBASE_APP_ID": "1:web:abc123",
+        }
+        with patch.dict(os.environ, settings, clear=False):
+            response = self.client.get("/login")
+        html = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("firebasejs/13.4.0/firebase-auth.js", html)
+        self.assertIn("ppnt-example.firebaseapp.com", html)
+        self.assertIn("createServerSession", html)
+        self.assertNotIn("GOOGLE_APPLICATION_CREDENTIALS", html)
+
+    def test_old_google_route_opens_the_firebase_login_page(self):
+        response = self.client.get("/auth/google")
         self.assertEqual(response.status_code, 302)
-        target = urllib.parse.urlparse(response.location)
-        query = urllib.parse.parse_qs(target.query)
-        self.assertEqual(query["provider"], ["google"])
-        self.assertEqual(query["code_challenge_method"], ["s256"])
-        callback = urllib.parse.urlparse(query["redirect_to"][0])
-        self.assertEqual(callback.path, "/auth/callback")
-        with self.client.session_transaction() as current:
-            self.assertEqual(urllib.parse.parse_qs(callback.query)["state"][0], current["oauth_state"])
-            self.assertTrue(current["oauth_verifier"])
+        self.assertEqual(response.location, "/login")
 
-    def test_callback_exchanges_code_and_stores_tokens_server_side(self):
-        with patch.dict(os.environ, {"SUPABASE_ANON_KEY": "test-publishable-key"}):
-            with self.client.session_transaction() as current:
-                current["oauth_state"] = "state-for-test"
-                current["oauth_verifier"] = "verifier-for-test"
-            with patch.object(backend, "auth_json_request", return_value={
-                "access_token": "access-test", "refresh_token": "refresh-test", "expires_in": 3600,
-                "user": {"id": "user-1", "email": "person@example.test"},
-            }) as exchange:
-                response = self.client.get("/auth/callback?code=auth-code&state=state-for-test")
-                self.assertEqual(response.status_code, 302)
-                exchange.assert_called_once_with("/auth/v1/token?grant_type=pkce", {
-                    "auth_code": "auth-code", "code_verifier": "verifier-for-test",
-                }, "test-publishable-key")
-                me = self.client.get("/auth/me")
-                self.assertTrue(me.get_json()["authenticated"])
-                self.assertEqual(me.get_json()["user"]["email"], "person@example.test")
+    def test_session_endpoint_verifies_firebase_token_and_sets_http_only_cookie(self):
+        fake_auth = Mock()
+        fake_auth.verify_id_token.return_value = {
+            "uid": "user-1", "email": "person@example.test", "name": "PPNT User", "auth_time": int(time.time()),
+        }
+        fake_auth.create_session_cookie.return_value = "signed-session-cookie"
+        with patch.object(backend, "firebase_services", return_value=(fake_auth, None, None)):
+            response = self.client.post("/auth/session", json={"idToken": "valid-firebase-id-token"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["user"]["uid"], "user-1")
+        self.assertIn("ppnt_firebase_session=signed-session-cookie", response.headers["Set-Cookie"])
+        self.assertIn("HttpOnly", response.headers["Set-Cookie"])
+        fake_auth.verify_id_token.assert_called_once_with("valid-firebase-id-token", check_revoked=True)
 
-    def test_callback_rejects_invalid_state_without_token_exchange(self):
-        with patch.dict(os.environ, {"SUPABASE_ANON_KEY": "test-publishable-key"}):
-            with self.client.session_transaction() as current:
-                current["oauth_state"] = "expected"
-                current["oauth_verifier"] = "verifier"
-            with patch.object(backend, "auth_json_request") as exchange:
-                response = self.client.get("/auth/callback?code=auth-code&state=wrong")
-        error_message = urllib.parse.parse_qs(urllib.parse.urlparse(response.location).query)["error"][0]
-        self.assertIn("Sign-in verification failed", error_message)
-        exchange.assert_not_called()
+    def test_session_endpoint_rejects_missing_or_invalid_token(self):
+        self.assertEqual(self.client.post("/auth/session", json={}).status_code, 400)
+        fake_auth = Mock()
+        fake_auth.verify_id_token.side_effect = ValueError("invalid token")
+        with patch.object(backend, "firebase_services", return_value=(fake_auth, None, None)):
+            response = self.client.post("/auth/session", json={"idToken": "not-valid"})
+        self.assertEqual(response.status_code, 401)
+
+    def test_session_endpoint_requires_recent_sign_in(self):
+        fake_auth = Mock()
+        fake_auth.verify_id_token.return_value = {
+            "uid": "user-1", "email": "person@example.test", "auth_time": int(time.time()) - 600,
+        }
+        with patch.object(backend, "firebase_services", return_value=(fake_auth, None, None)):
+            response = self.client.post("/auth/session", json={"idToken": "old-firebase-id-token"})
+        self.assertEqual(response.status_code, 401)
+        fake_auth.create_session_cookie.assert_not_called()
+
+    def test_current_user_requires_and_verifies_firebase_cookie(self):
+        self.assertFalse(self.client.get("/auth/me").get_json()["authenticated"])
+        fake_auth = Mock()
+        fake_auth.verify_session_cookie.return_value = {
+            "uid": "user-2", "email": "signed@example.test", "name": "Signed User",
+        }
+        self.client.set_cookie(backend.FIREBASE_SESSION_COOKIE, "valid-cookie")
+        with patch.object(backend, "firebase_services", return_value=(fake_auth, None, None)):
+            response = self.client.get("/auth/me")
+        self.assertTrue(response.get_json()["authenticated"])
+        self.assertEqual(response.get_json()["user"]["email"], "signed@example.test")
+        fake_auth.verify_session_cookie.assert_called_once_with("valid-cookie", check_revoked=True)
+
+    def test_logout_clears_the_server_cookie(self):
+        response = self.client.post("/auth/logout")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("ppnt_firebase_session=;", response.headers["Set-Cookie"])
 
 
 if __name__ == "__main__":
