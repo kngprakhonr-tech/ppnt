@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ฟังหน่อย | แจ้งปัญหาทั่วไทย · เฝ้าระวังขยะอิเล็กทรอนิกส์</title>
+  <link rel="icon" type="image/jpeg" href="./assets/logo.jpg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
+
+  <link rel="stylesheet" href="./styles.css?v=5" />
+</head>
+<body>
+  <!-- ================= TOP BEZEL STATUS BAR (Image #3 Minimalism) ================= -->
+  <header class="navbar" id="topNavbar">
+    <div class="navbar-inner">
+      <div class="nav-brand" id="brandHomeBtn" role="button" tabindex="0" aria-label="กลับหน้าหลัก">
+        <div class="brand-bezel-module">
+          <span class="brand-led-strip" aria-hidden="true"></span>
+          <img src="./assets/logo.jpg" alt="โลโก้ ฟังหน่อย แจ้งปัญหาทั่วไทย" class="brand-logo-img" />
+          <div class="brand-text-stack">
+            <span class="brand-wordmark">ฟังหน่อย</span>
+            <span class="brand-sub">แจ้งปัญหาทั่วไทย</span>
+          </div>
+          <span class="bezel-divider" aria-hidden="true"></span>
+          <div class="brand-clock-readout">
+            <span class="clock-time" id="liveClockReadout">17:04</span>
+            <span class="clock-date">7 ธ.ค. 69</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-links" id="mainNavLinks" aria-label="เมนูหลัก">
+        <button class="nav-link active" data-view="dashboard">แผนที่</button>
+        <button class="nav-link" data-view="ranking">อันดับจังหวัด</button>
+        <button class="nav-link" data-view="health">สุขภาพและกฎหมาย</button>
+        <button class="nav-link" data-view="admin">ผู้ดูแล <span class="badge-count-mini" id="adminQueueBadge" hidden>0</span></button>
+      </nav>
+
+      <div class="nav-right">
+        <button class="hw-pill-orange" id="navOpenReportBtn">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span>แจ้งจุด</span>
+        </button>
+        <a href="tel:1650" class="hw-pill-black" title="สายด่วนกรมควบคุมมลพิษ 1650">คพ. 1650</a>
+        <button class="hamburger-btn" id="mobileMenuBtn" aria-label="เปิดเมนู">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main id="appMain">
+    <!-- VIEW 1: DASHBOARD -->
+    <section id="view-dashboard" class="view-section active">
+      <div class="container">
+        <!-- Hero 2-Column Instrument Layout -->
+        <section class="hero-dashboard">
+          <!-- Left: Monochrome Precision Map Chassis -->
+          <div class="map-panel-card" id="mapPanelCard">
+            <div class="map-overlay-top">
+              <div class="map-overlay-left">
+                <button class="map-float-pill" id="nearMeBtn" title="ค้นหาจุดใกล้ตำแหน่งของคุณ">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+                  </svg>
+                  <span>ใกล้ฉัน</span>
+                </button>
+                <button class="map-float-pill buffer-toggle-btn active" id="toggleBuffersBtn" title="เปิดหรือปิดวงระยะเฝ้าระวังโดยประมาณ">
+                  <span class="dot-ring" aria-hidden="true"></span>
+                  <span>วงเฝ้าระวัง</span>
+                </button>
+                <button class="map-float-pill buffer-toggle-btn active" id="togglePhotosBtn" title="เปิดหรือปิดภาพลอยเหนือจุดบนแผนที่">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="16" rx="2"/>
+                    <circle cx="8.5" cy="9.5" r="1.5"/>
+                    <path d="M21 16l-5-5-6 6-3-3-4 4"/>
+                  </svg>
+                  <span>ภาพลอย</span>
+                </button>
+              </div>
+              <div class="map-overlay-right">
+                <div class="map-mode-segmented" role="group" aria-label="โหมดแผนที่">
+                  <button class="mode-btn active" data-mode="marker">หมุด</button>
+                  <button class="mode-btn" data-mode="heatmap">ความหนาแน่น</button>
+                  <button class="mode-btn" data-mode="clustering">กลุ่ม</button>
+                </div>
+                <button class="map-fullscreen-btn" id="mapFullscreenBtn" title="ขยายเต็มจอ" aria-label="ขยายเต็มจอ">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="15 3 21 3 21 9"/>
+                    <polyline points="9 21 3 21 3 15"/>
+                    <line x1="21" y1="3" x2="14" y2="10"/>
+                    <line x1="3" y1="21" x2="10" y2="14"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="mainMap" class="leaflet-map-canvas"></div>
+
+            <div class="map-bottom-bar">
+              <div class="region-presets" id="regionPresets"></div>
+              <div class="buffer-disclaimer-line">
+                วงประคือระยะเฝ้าระวังโดยประมาณ ไม่ใช่ขอบเขตการปนเปื้อนที่วัดได้ (ขยายวงเมื่อมีการเผา)
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Compact TP-7 OLED Readout + Sculpted Keycap Pad -->
+          <div class="kpi-panel">
+            <!-- Compact Recessed OLED Window (Image #1 TP-7 Fidelity) -->
+            <div class="tp7-oled-window">
+              <div class="tp7-oled-top">
+                <div class="tp7-oled-main-count">
+                  <span class="tp7-oled-number" id="summaryTotalPins">36</span>
+                  <div class="tp7-oled-unit">
+                    <strong>จุดตั้งต้น</strong>
+                    <span>9 จังหวัด · ธ.ค. 2569</span>
+                  </div>
+                </div>
+                <div class="tp7-oled-right-stack">
+                  <span class="tp7-status-chip" title="ไม่ระบุชื่อบริษัทบนหมุดสาธารณะ และแสดงหมุดแดงเป็น 'สงสัย รอตรวจดิน' เสมอ">
+                    <span class="led-green-glow" aria-hidden="true"></span>
+                    คุ้มครองผู้แจ้ง
+                  </span>
+                  <span class="tp7-sub-stat">โรงงาน 105/106 ผิด 375/752</span>
+                </div>
+              </div>
+              <div class="tp7-oled-bottom">
+                <span>ปราจีนบุรี: รัฐนับ <strong>18</strong> · เครือข่าย ปชช. <strong class="oled-orange">67</strong> จุด</span>
+                <button class="oled-inline-link" id="quickConflictBtn">ดูตัวเลขขัดแย้ง →</button>
+              </div>
+            </div>
+
+            <!-- Recessed Gunmetal Keywell with Minimal Sculpted Keycaps (Image #2) -->
+            <div class="kpi-keywell">
+              <div class="kpi-pills-grid" id="kpiPillsGrid">
+                <button class="kpi-pill" data-kpi="red_suspected">
+                  <span class="key-head">
+                    <span class="key-led led-red"></span>
+                    <span class="kpi-pill-title">แดง (สงสัย) รอตรวจดิน</span>
+                  </span>
+                  <span class="kpi-pill-val" id="kpiValRed">—</span>
+                </button>
+
+                <button class="kpi-pill" data-kpi="yellow">
+                  <span class="key-head">
+                    <span class="key-led led-amber"></span>
+                    <span class="kpi-pill-title">เหลือง (ซาก/โรงงาน)</span>
+                  </span>
+                  <span class="kpi-pill-val" id="kpiValYellow">—</span>
+                </button>
+
+                <button class="kpi-pill" data-kpi="water_other">
+                  <span class="key-head">
+                    <span class="key-led led-blue"></span>
+                    <span class="kpi-pill-title">เฝ้าระวังน้ำ / กากอื่น</span>
+                  </span>
+                  <span class="kpi-pill-val" id="kpiValWaterOther">—</span>
+                </button>
+
+                <button class="kpi-pill" data-kpi="cleaned">
+                  <span class="key-head">
+                    <span class="key-led led-green"></span>
+                    <span class="kpi-pill-title">เก็บกวาดแล้ว</span>
+                  </span>
+                  <span class="kpi-pill-val" id="kpiValCleaned">—</span>
+                </button>
+
+                <button class="kpi-pill" data-kpi="stale">
+                  <span class="key-head">
+                    <span class="key-led led-stale"></span>
+                    <span class="kpi-pill-title">ไม่อัปเดต &gt;3 เดือน</span>
+                  </span>
+                  <span class="kpi-pill-val" id="kpiValStale">—</span>
+                </button>
+
+                <button class="kpi-pill" data-kpi="verified">
+                  <span class="key-head">
+                    <span class="key-led led-mono"></span>
+                    <span class="kpi-pill-title">Verified / ผลแล็บ</span>
+                  </span>
+                  <span class="kpi-pill-val" id="kpiValVerified">—</span>
+                </button>
+
+                <button class="kpi-pill kpi-full active-kpi" data-kpi="all">
+                  <span class="key-head">
+                    <span class="key-led led-dark"></span>
+                    <span class="kpi-pill-title">ทั้งหมด</span>
+                  </span>
+                  <span class="kpi-pill-val" id="kpiValAll">36 (100%)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Quiet Monochrome Utility Row -->
+            <div class="kpi-utility-row">
+              <span class="policy-inline-note">ไม่ระบุชื่อบริษัทสาธารณะ · แดงทุกจุดรอผลแล็บ</span>
+              <div class="kpi-utility-btns">
+                <button class="subtle-hw-btn" id="openDataModalBtn">CSV / JSON</button>
+                <button class="subtle-hw-btn" id="quickForwardGuideBtn">Traffy / 1650</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Search & Filter Bar (Clean Minimal Control Strip) -->
+        <section class="filter-section">
+          <div class="filter-primary-row">
+            <div class="search-pill-group">
+              <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="7"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input type="text" id="searchInput" placeholder="ค้นหาตำบล อำเภอ รหัสจุด หรือคำสำคัญ เช่น ขี้ไก่ สายไฟ..." />
+              <button class="search-submit-btn" id="searchBtn">ค้นหา</button>
+            </div>
+
+            <select id="provinceSelect" class="pill-select" aria-label="เลือกจังหวัด">
+              <option value="all">ทุกจังหวัด</option>
+            </select>
+
+            <button class="quick-tag-pill" id="quickRedFreeSoilBtn">ดิน/ปุ๋ยแจกฟรี</button>
+            <button class="quick-tag-pill active" id="quickAllTypesBtn">ทุกประเภท</button>
+
+            <button class="adv-filter-toggle-btn" id="advFilterToggleBtn">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2" fill="currentColor"/>
+                <line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2" fill="currentColor"/>
+              </svg>
+              <span>ตัวกรอง</span>
+            </button>
+          </div>
+
+          <!-- Expanded Advanced Filter Panel -->
+          <div class="adv-filter-panel" id="advFilterPanel" hidden>
+            <div class="adv-row">
+              <span class="adv-row-label">ระดับ</span>
+              <div class="adv-pills" id="advSeverityPills">
+                <button class="adv-pill active" data-severity="all">ทั้งหมด</button>
+                <button class="adv-pill" data-severity="red_suspected">แดง (สงสัย)</button>
+                <button class="adv-pill" data-severity="yellow">เหลือง</button>
+                <button class="adv-pill" data-severity="water_watch">เฝ้าระวังน้ำ</button>
+                <button class="adv-pill" data-severity="other_industrial">กากอุตสาหกรรมอื่น</button>
+                <button class="adv-pill" data-severity="green">เก็บกวาดแล้ว</button>
+              </div>
+            </div>
+            <div class="adv-row">
+              <span class="adv-row-label">ความเชื่อมั่น</span>
+              <div class="adv-pills" id="advConfidencePills">
+                <button class="adv-pill active" data-confidence="all">ทั้งหมด</button>
+                <button class="adv-pill" data-confidence="verified">verified</button>
+                <button class="adv-pill" data-confidence="lab_result">ผลแล็บ</button>
+                <button class="adv-pill" data-confidence="news_snippet">news snippet</button>
+                <button class="adv-pill" data-confidence="activist_claim">activist claim</button>
+                <button class="adv-pill" data-confidence="citizen_unverified">ชาวบ้านแจ้ง</button>
+              </div>
+            </div>
+            <div class="adv-row">
+              <span class="adv-row-label">สถานะ</span>
+              <div class="adv-controls-inline">
+                <select id="statusSelect" class="pill-select small">
+                  <option value="all">ทุกสถานะ</option>
+                  <option value="reported">แจ้งแล้ว</option>
+                  <option value="forwarded">ส่งต่อแล้ว</option>
+                  <option value="acknowledged">หน่วยงานรับเรื่อง</option>
+                  <option value="inspected">ตรวจแล้ว</option>
+                  <option value="cleaned">เก็บกวาดแล้ว</option>
+                </select>
+                <label class="checkbox-pill">
+                  <input type="checkbox" id="filterBurningOnly" />
+                  <span>มีการเผา</span>
+                </label>
+                <label class="checkbox-pill">
+                  <input type="checkbox" id="filterStaleOnly" />
+                  <span>ไม่อัปเดต &gt;3 เดือน</span>
+                </label>
+                <button class="reset-filter-btn" id="resetFiltersBtn">ล้างตัวกรอง</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="results-meta-bar">
+            <div id="resultsCountText" class="mono-meta">แสดง 36 จาก 36 จุด</div>
+            <div class="results-sort-wrap">
+              <label for="sortSelect">เรียง</label>
+              <select id="sortSelect" class="sort-select">
+                <option value="severity">ความรุนแรง</option>
+                <option value="recent">อัปเดตล่าสุด</option>
+                <option value="confirmations">การยืนยันมากสุด</option>
+                <option value="seed">ลำดับจุดตั้งต้น</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3-Column Pin Cards Grid -->
+        <section class="cards-grid" id="pinsGrid"></section>
+      </div>
+    </section>
+
+    <!-- VIEW 2: PROVINCE RANKING & CONFLICTING DATA -->
+    <section id="view-ranking" class="view-section">
+      <div class="container ranking-layout">
+        <aside class="ranking-sidebar">
+          <div class="ranking-sidebar-title">ศูนย์ข้อมูลและจัดอันดับ</div>
+          <button class="ranking-tab active" data-rank-tab="provinces">
+            <span class="tab-idx">01</span>
+            <span>อันดับความรุนแรงรายจังหวัด</span>
+          </button>
+          <button class="ranking-tab" data-rank-tab="matrix">
+            <span class="tab-idx">02</span>
+            <span>ตารางเกณฑ์ 6 มิติ</span>
+          </button>
+          <button class="ranking-tab" data-rank-tab="conflicts">
+            <span class="tab-idx">03</span>
+            <span>ตัวเลขขัดแย้ง (ค่า A เทียบ B)</span>
+          </button>
+          <button class="ranking-tab" data-rank-tab="corridors">
+            <span class="tab-idx">04</span>
+            <span>ห่วงโซ่ตะวันออกเทียบอีสาน</span>
+          </button>
+          <div class="sidebar-method-box">
+            <strong>หมายเหตุความเอนเอียงข้อมูล</strong>
+            <p>การปราบปรามปี 2026 ตั้งเป้า 5 จังหวัดภาคตะวันออก ทำให้จังหวัดภาคอื่นน่าจะถูกนับต่ำกว่าความเป็นจริง ข้อมูลสังเคราะห์ ณ 5 ธ.ค. 2026</p>
+          </div>
+        </aside>
+
+        <section class="ranking-content" id="rankingContent"></section>
+      </div>
+    </section>
+
+    <!-- VIEW 3: HEALTH ADVICE & ANTI-SLAPP -->
+    <section id="view-health" class="view-section">
+      <div class="container" id="healthViewContent"></div>
+    </section>
+
+    <!-- VIEW 4: ADMIN MODERATION -->
+    <section id="view-admin" class="view-section">
+      <div class="container" id="adminViewContent"></div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-headline">ฟังหน่อย · แจ้งปัญหาทั่วไทย · ฐานข้อมูลตั้งต้น 36 จุด ณ 5 ธ.ค. 2026</div>
+      <div class="footer-sub">เชื่อมต่อช่องทางรัฐผ่าน Traffy Fondue · สายด่วน คพ. 1650 · ECAP (ecap.pcd.go.th)</div>
+    </div>
+  </footer>
+
+  <!-- ================= MODAL 1: PIN DETAIL ================= -->
+  <div class="modal-backdrop" id="detailModalBackdrop" hidden>
+    <div class="modal-dialog modal-detail" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+      <button class="modal-close-float" id="closeDetailModalBtn" aria-label="ปิดหน้าต่าง">&times;</button>
+      <div id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: REPORT NEW PIN ================= -->
+  <div class="modal-backdrop" id="reportModalBackdrop" hidden>
+    <div class="modal-dialog modal-report" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+      <button class="modal-close-float" id="closeReportModalBtn" aria-label="ปิดหน้าต่าง">&times;</button>
+      <div class="modal-header-bar">
+        <div>
+          <h2 id="reportModalTitle">แจ้งจุดต้องสงสัยขยะอิเล็กทรอนิกส์</h2>
+          <p class="modal-subtitle">ทุกหมุดเริ่มเป็น "ชาวบ้านแจ้ง (ยังไม่ตรวจสอบ)" · ไม่ระบุตัวตนและลบ EXIF อัตโนมัติ</p>
+        </div>
+        <span class="privacy-shield-badge"><span class="led-green-glow" aria-hidden="true"></span> Anti-SLAPP</span>
+      </div>
+      <form id="reportForm" class="report-form-body">
+        <div class="form-block">
+          <label class="form-block-title">1. ลักษณะสิ่งที่พบ</label>
+          <div class="icon-severity-grid" id="reportSeverityCards">
+            <label class="icon-sev-card">
+              <input type="radio" name="severity" value="green" />
+              <div class="icon-sev-inner sev-green">
+                <div class="icon-sev-dot" style="background:#6B8A45;"></div>
+                <strong>เขียว — ขยะทั่วไป</strong>
+                <span>ถุงขยะทั่วไป ไม่มีชิ้นส่วนไฟฟ้าหรือดินปนเศษบด</span>
+              </div>
+            </label>
+            <label class="icon-sev-card">
+              <input type="radio" name="severity" value="yellow" checked />
+              <div class="icon-sev-inner sev-yellow">
+                <div class="icon-sev-dot" style="background:#B59B56;"></div>
+                <strong>เหลือง — ซากเครื่อง/แผงวงจร</strong>
+                <span>เครื่องใช้ไฟฟ้าเก่า สายไฟ แผงวงจร หรือจุดคัดแยก</span>
+              </div>
+            </label>
+            <label class="icon-sev-card">
+              <input type="radio" name="severity" value="red_suspected" />
+              <div class="icon-sev-inner sev-red">
+                <div class="icon-sev-dot" style="background:#A96A66;"></div>
+                <strong>แดง (สงสัย) — ดินดำปนเศษบด</strong>
+                <span>ดินหรือขี้ไก่ปนเศษสายไฟ/พลาสติก หลุมฝัง หรือเผาซาก</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-block screening-block">
+          <label class="form-block-title">2. คำถามคัดกรองสัญญาณ "ดิน/ปุ๋ยแจกฟรี"</label>
+          <div class="screening-questions">
+            <div class="sq-item">
+              <span>มีคนเอาดินหรือปุ๋ยมาแจกฟรี หรือมีกองขี้ไก่ที่มาจากที่อื่นไหม?</span>
+              <div class="sq-radios">
+                <label><input type="radio" name="q_free_soil" value="yes" /> ใช่</label>
+                <label><input type="radio" name="q_free_soil" value="no" checked /> ไม่ใช่</label>
+                <label><input type="radio" name="q_free_soil" value="unsure" /> ไม่แน่ใจ</label>
+              </div>
+            </div>
+            <div class="sq-item">
+              <span>เห็นเศษสายไฟ แผงวงจร หรือเม็ดพลาสติกปนอยู่ในดินหรือกองไหม?</span>
+              <div class="sq-radios">
+                <label><input type="radio" name="q_wire_scraps" value="yes" /> ใช่</label>
+                <label><input type="radio" name="q_wire_scraps" value="no" checked /> ไม่ใช่</label>
+                <label><input type="radio" name="q_wire_scraps" value="unsure" /> ไม่แน่ใจ</label>
+              </div>
+            </div>
+            <div class="sq-item">
+              <span>มีการเผาซาก เผาสายไฟ หรือขุดหลุมฝังกลบไหม?</span>
+              <div class="sq-radios">
+                <label><input type="radio" name="q_burning" value="yes" /> ใช่</label>
+                <label><input type="radio" name="q_burning" value="no" checked /> ไม่ใช่</label>
+                <label><input type="radio" name="q_burning" value="unsure" /> ไม่แน่ใจ</label>
+              </div>
+            </div>
+            <div class="sq-item">
+              <span>พบรถพ่วงเข้าออกผิดสังเกตตอนกลางคืนไหม?</span>
+              <div class="sq-radios">
+                <label><input type="radio" name="q_night_truck" value="yes" /> ใช่</label>
+                <label><input type="radio" name="q_night_truck" value="no" checked /> ไม่ใช่</label>
+                <label><input type="radio" name="q_night_truck" value="unsure" /> ไม่แน่ใจ</label>
+              </div>
+            </div>
+          </div>
+          <div class="screening-alert" id="screeningAutoAlert" hidden>
+            <strong>พบสัญญาณเตือนระดับแดง:</strong> ระบบปรับหมุดเป็น <strong>"แดง (สงสัย) รอตรวจดิน"</strong> และแนะนำให้งดรับดิน/ปุ๋ยฟรีหรือใช้น้ำบ่อใกล้เคียง
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="form-block-title">3. ตำแหน่งที่ตั้ง (ผูกตำบลกับอำเภอและจังหวัดเสมอ)</label>
+          <div class="form-grid-3">
+            <div>
+              <label class="field-label">จังหวัด *</label>
+              <select id="repProvince" required></select>
+            </div>
+            <div>
+              <label class="field-label">อำเภอ *</label>
+              <input type="text" id="repDistrict" placeholder="เช่น อ.กบินทร์บุรี" required />
+            </div>
+            <div>
+              <label class="field-label">ตำบล *</label>
+              <input type="text" id="repSubdistrict" placeholder="เช่น ต.เขาไม้แก้ว" required />
+            </div>
+          </div>
+          <div class="form-grid-2" style="margin-top:10px;">
+            <div>
+              <label class="field-label">จุดสังเกต / หมู่บ้าน (ห้ามใส่ชื่อบริษัทหรือบุคคล)</label>
+              <input type="text" id="repVillage" placeholder="เช่น ริมคลองชลประทาน ม.1 ใกล้แปลงเกษตร" required />
+            </div>
+            <div>
+              <label class="field-label">พิกัด (คลิกบนแผนที่เพื่อปักหมุด)</label>
+              <div class="coord-inline">
+                <input type="text" id="repCoordsDisplay" class="mono-input" readonly value="13.9465, 101.6782" />
+                <button type="button" class="btn-mini-gps" id="repUseMyGpsBtn">ใช้ GPS</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="reportPickerMap" class="report-picker-map"></div>
+          <div class="gps-mismatch-warn" id="gpsMismatchWarn" hidden></div>
+
+          <div class="privacy-toggles-row">
+            <label class="toggle-chip">
+              <input type="checkbox" id="repAnonymous" checked />
+              <span>ไม่ระบุตัวตน (ซ่อนชื่อและ LINE ID)</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="repFuzzCoords" checked />
+              <span>ปัดพิกัดสาธารณะ ~150 ม. เพื่อคุ้มครองบ้านผู้แจ้ง</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-block">
+          <label class="form-block-title">4. รายละเอียดและภาพหลักฐาน (แนะนำ 2 รูป: มุมกว้างและระยะใกล้)</label>
+          <textarea id="repFindings" rows="3" placeholder="บรรยายลักษณะกองขยะ กลิ่นควัน สีของน้ำ หรือผลกระทบที่พบ (หลีกเลี่ยงการเอ่ยชื่อบริษัทหรือบุคคล)" required></textarea>
+          <div class="slapp-keyword-warn" id="slappKeywordWarn" hidden>
+            <strong>พักเรื่องเพื่อคุ้มครองผู้แจ้ง:</strong> พบคำที่อาจระบุชื่อธุรกิจหรือบุคคล รายงานจะเข้าคิวผู้ดูแลเพื่อตัดชื่อธุรกิจออกก่อนเผยแพร่
+          </div>
+
+          <div class="photo-upload-grid">
+            <div class="photo-drop-box">
+              <label class="photo-label">
+                <span>รูปที่ 1 — มุมกว้าง (สภาพแวดล้อม)</span>
+                <input type="file" id="repPhotoWide" accept="image/*" />
+              </label>
+              <div class="photo-meta" id="photoWideMeta">ระบบจะลบ EXIF และคำนวณ SHA-256 อัตโนมัติ</div>
+            </div>
+            <div class="photo-drop-box">
+              <label class="photo-label">
+                <span>รูปที่ 2 — ระยะใกล้ (เศษสายไฟ/ดิน/พลาสติก)</span>
+                <input type="file" id="repPhotoClose" accept="image/*" />
+              </label>
+              <div class="photo-meta" id="photoCloseMeta">ภาพถ่ายช่วยเพิ่มโอกาสการแก้ไขราว 15%</div>
+            </div>
+          </div>
+
+          <div class="nearby-checks">
+            <span class="field-label">สิ่งสำคัญใกล้เคียงในระยะเฝ้าระวัง</span>
+            <div class="nearby-chips">
+              <label class="checkbox-pill"><input type="checkbox" name="nearby" value="บ่อน้ำ/คลอง" /> บ่อน้ำ/คลอง</label>
+              <label class="checkbox-pill"><input type="checkbox" name="nearby" value="โรงเรียน" /> โรงเรียน</label>
+              <label class="checkbox-pill"><input type="checkbox" name="nearby" value="นาข้าว/แปลงเกษตร" /> นาข้าว/แปลงเกษตร</label>
+              <label class="checkbox-pill"><input type="checkbox" name="nearby" value="บ่อปลา/กระชัง" /> บ่อปลา/กระชัง</label>
+              <label class="checkbox-pill"><input type="checkbox" name="nearby" value="บ้านเรือนชุมชน" /> บ้านเรือนชุมชน</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="report-form-footer">
+          <button type="button" class="btn-secondary" id="cancelReportBtn">ยกเลิก</button>
+          <button type="submit" class="btn-primary-orange">ส่งรายงาน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: OPEN DATA ================= -->
+  <div class="modal-backdrop" id="openDataModalBackdrop" hidden>
+    <div class="modal-dialog modal-opendata" role="dialog" aria-modal="true">
+      <button class="modal-close-float" id="closeOpenDataBtn" aria-label="ปิดหน้าต่าง">&times;</button>
+      <div class="modal-header-bar">
+        <div>
+          <h2>เงื่อนไขการนำข้อมูล Open Data ไปเผยแพร่</h2>
+          <p class="modal-subtitle">ชุดข้อมูลสาธารณะที่ตัดชื่อบริษัทและข้อมูลส่วนตัวผู้แจ้งออกทั้งหมดแล้ว</p>
+        </div>
+      </div>
+      <div class="opendata-body">
+        <div class="opendata-rules">
+          <ol>
+            <li>หมุดสีแดงทุกจุดเป็นสถานะ <strong>"แดง (สงสัย) รอตรวจดิน"</strong> จนกว่าจะมีผลแล็บทางการ ห้ามเผยแพร่เป็นข้อเท็จจริงโดยไม่ระบุแหล่งอ้างอิงและป้ายความเชื่อมั่น</li>
+            <li>ข้อมูลมีความเอนเอียงเชิงพื้นที่ไปทาง 5 จังหวัดภาคตะวันออกตามขอบเขตการปราบปรามปี 2026 กรุณาระบุหมายเหตุนี้เมื่อนำไปใช้อ้างอิง</li>
+            <li>พิกัดและชื่อตำบลผูกคู่กับอำเภอและจังหวัดเสมอ เพื่อป้องกันการสับสนชื่อตำบลซ้ำ (เช่น ต.เขาไม้แก้ว ปราจีนบุรี เทียบ ชลบุรี)</li>
+          </ol>
+        </div>
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">หน่วยงาน / องค์กร (ไม่บังคับ)</label>
+            <input type="text" id="odOrg" placeholder="เช่น อบต., NGO, มหาวิทยาลัย, ประชาชน" />
+          </div>
+          <div>
+            <label class="field-label">วัตถุประสงค์การใช้งาน</label>
+            <select id="odPurpose">
+              <option value="research">วิจัย / วิชาการ</option>
+              <option value="local_gov">ตรวจสอบพื้นที่ / หน่วยงานท้องถิ่น</option>
+              <option value="media">รายงานข่าวพลเมือง / สื่อมวลชน</option>
+              <option value="community">เฝ้าระวังชุมชน</option>
+            </select>
+          </div>
+        </div>
+        <div class="opendata-actions">
+          <button class="btn-secondary" id="odBackBtn">กลับ</button>
+          <button class="btn-outline-navy" id="downloadJsonBtn">ดาวน์โหลด JSON</button>
+          <button class="btn-primary-navy" id="downloadCsvBtn">ดาวน์โหลด CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: OFFICIAL CHANNELS & LINE OA ================= -->
+  <div class="modal-backdrop" id="forwardGuideBackdrop" hidden>
+    <div class="modal-dialog modal-opendata" role="dialog" aria-modal="true">
+      <button class="modal-close-float" id="closeForwardGuideBtn" aria-label="ปิดหน้าต่าง">&times;</button>
+      <div class="modal-header-bar">
+        <div>
+          <h2>ช่องทางส่งต่อเรื่องเข้าสู่ระบบรัฐและ LINE OA</h2>
+          <p class="modal-subtitle">ทำงานร่วมกับช่องทางทางการที่มีอยู่แล้ว ไม่แข่งกับระบบรัฐ</p>
+        </div>
+      </div>
+      <div class="opendata-body">
+        <div class="channel-cards-grid">
+          <div class="channel-card">
+            <div class="channel-icon">LINE</div>
+            <h4>Traffy Fondue (@traffyfondue)</h4>
+            <p>กรมควบคุมมลพิษรับเรื่องร้องเรียนผ่าน Traffy Fondue อย่างเป็นทางการ ใช้ปุ่มส่งต่อในหน้าหมุดเพื่อคัดลอกข้อความและพิกัดทันที</p>
+            <a href="https://page.line.me/traffyfondue" target="_blank" rel="noopener" class="channel-link-btn">เปิด LINE ↗</a>
+          </div>
+          <div class="channel-card">
+            <div class="channel-icon">1650</div>
+            <h4>สายด่วนกรมควบคุมมลพิษ</h4>
+            <p>แจ้งเหตุฉุกเฉินมลพิษ การลักลอบทิ้งกากอุตสาหกรรม น้ำเสีย หรือการเผาขยะอิเล็กทรอนิกส์</p>
+            <a href="tel:1650" class="channel-link-btn">โทร 1650</a>
+          </div>
+          <div class="channel-card">
+            <div class="channel-icon">ECAP</div>
+            <h4>ระบบร้องเรียนออนไลน์ คพ.</h4>
+            <p>ยื่นคำร้องอย่างเป็นทางการพร้อมแนบชุดหลักฐาน PDF ที่ส่งออกจากระบบนี้ได้โดยตรง</p>
+            <a href="https://ecap.pcd.go.th" target="_blank" rel="noopener" class="channel-link-btn">เปิด ecap.pcd.go.th ↗</a>
+          </div>
+        </div>
+        <div class="line-oa-preview-box">
+          <div class="rm-label">ต้นแบบ Rich Menu สำหรับ LINE OA (3 ปุ่มหลัก)</div>
+          <div class="rich-menu-mock">
+            <button type="button" class="rm-btn rm-report" id="rmQuickReport">แจ้งจุดใหม่<small>ส่งรูปและแชร์พิกัด</small></button>
+            <button type="button" class="rm-btn rm-near" id="rmQuickNear">แผนที่ใกล้ฉัน<small>เปิดผ่าน LIFF</small></button>
+            <button type="button" class="rm-btn rm-health" id="rmQuickHealth">คำแนะนำสุขภาพ<small>การ์ดป้องกันตามสี</small></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <div id="printEvidenceContainer" class="print-only"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
+  <script type="module" src="./js/app.js?v=5"></script>
+</body>
+</html>
