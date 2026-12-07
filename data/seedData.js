@@ -182,7 +182,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['แปลงเกษตร', 'คลองสาธารณะ', 'บ้านเรือนประชาชน'],
     confirmations: 34,
     views: 412,
-    adminCompanyRef: 'โยงกรณีตรวจ 7 โรงงานในพื้นที่ (ใบอนุญาตถูกต้องเพียง 2 แห่ง)',
     evidenceHash: 'a94f3c81e7b0d12a99c4e5b2718f0a4d11c8e27f9103b4d2e6a7c8f10293ab41'
   },
   {
@@ -208,7 +207,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['แปลงเกษตร 20 ไร่', 'บ่อน้ำในแปลง', 'นาข้าวใกล้เคียง'],
     confirmations: 28,
     views: 356,
-    adminCompanyRef: 'ไม่ระบุชื่อบริษัทในรายงานต้นทาง',
     evidenceHash: 'b72c1e904a8f6d21c5e3a7b9d01f23456a78b9c0d1e2f3a4b5c6d7e8f9a0b1c2'
   },
   {
@@ -234,7 +232,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ไร่อ้อย >1,000 ไร่', 'แหล่งน้ำผิวดิน'],
     confirmations: 15,
     views: 188,
-    adminCompanyRef: 'ไม่ระบุชื่อบริษัท (อาจซ้ำซ้อนกับจุด #1)',
     evidenceHash: 'c18e9d7a6b5c4f3e2d1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e'
   },
   {
@@ -260,7 +257,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ่อน้ำสีผิดปกติ', 'ชุมชนบ้านโคกไม้แดง', 'พื้นที่เกษตร'],
     confirmations: 21,
     views: 245,
-    adminCompanyRef: 'GPS รถพ่วงโยงโรงงานประเภท 106 ต.เขาหินซ้อน อ.พนมสารคาม จ.ฉะเชิงเทรา (ณ 2 ส.ค. ยังไม่แจ้งข้อหาโรงงาน)',
     evidenceHash: 'd45a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a'
   },
   {
@@ -286,7 +282,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['หลุมขุดต้องสงสัย >25 ไร่', 'ทางน้ำธรรมชาติ'],
     confirmations: 11,
     views: 173,
-    adminCompanyRef: 'ข้อกล่าวอ้างเครือข่าย (ยังไม่มีหลักฐานยืนยันชื่อผู้ประกอบการ)',
     evidenceHash: 'e56b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b'
   },
   {
@@ -312,7 +307,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['คลองบุญเลิศ', 'แหล่งน้ำประปาหมู่บ้าน', 'พื้นที่เกษตรริมคลอง'],
     confirmations: 19,
     views: 210,
-    adminCompanyRef: 'จุดเฝ้าระวังคุณภาพน้ำ (ไม่ระบุชื่อบริษัท)',
     evidenceHash: 'f67c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c'
   },
   {
@@ -338,7 +332,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['พื้นที่ชุมชน ต.บ้านนา', 'แหล่งน้ำใกล้เคียง'],
     confirmations: 9,
     views: 134,
-    adminCompanyRef: 'ไม่ระบุชื่อบริษัท',
     evidenceHash: '107d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d'
   },
   {
@@ -364,7 +357,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ่อฝังกลบเดิม', 'นาข้าว', 'แหล่งน้ำผิวดิน'],
     confirmations: 16,
     views: 201,
-    adminCompanyRef: 'โรงงาน 3 แห่งใน ต.หนองหอย ม.10 (ถูกเพิกถอนใบอนุญาต)',
     evidenceHash: '208e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e'
   },
   {
@@ -390,7 +382,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ชุมชน ต.หนองโพรง', 'พื้นที่เกษตร'],
     confirmations: 14,
     views: 162,
-    adminCompanyRef: 'โรงงานถูกสั่งหยุดใน ต.หนองโพรง (อ้างอิงข่าว ch7)',
     evidenceHash: '309f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f'
   },
   {
@@ -416,7 +407,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ชุมชนศรีมหาโพธิ', 'โรงเรียนใกล้เคียง'],
     confirmations: 10,
     views: 129,
-    adminCompanyRef: 'ไม่ระบุชื่อบริษัท',
     evidenceHash: '410a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a'
   },
   {
@@ -442,7 +432,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['4 หมู่บ้านใช้น้ำประปาจากคลอง', 'ชุมชน ต.กรอกสมบูรณ์', 'บ้านบุยายใบ'],
     confirmations: 41,
     views: 508,
-    adminCompanyRef: 'DSI ค้นบริษัท MY Metal และโกดัง 13 แห่ง (เชื่อมโยงอย่างน้อย 18 บริษัทที่สงสัยใช้คนไทยถือหุ้นแทนต่างชาติ)',
     evidenceHash: '511b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b'
   },
   {
@@ -468,7 +457,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['แปลงปลูกยูคาลิปตัส', 'แหล่งน้ำใต้ดิน'],
     confirmations: 8,
     views: 145,
-    adminCompanyRef: 'ข้อกล่าวอ้างเครือข่าย (ยังไม่ยืนยันชื่อผู้ประกอบการ)',
     evidenceHash: '612c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c'
   },
   {
@@ -494,7 +482,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['พื้นที่น้ำท่วมขัง', 'นาข้าว ต.หัวหว้า'],
     confirmations: 13,
     views: 158,
-    adminCompanyRef: 'ใกล้บริเวณหลุมฝังกลบ/โรงหลอม ต.หัวหว้า',
     evidenceHash: '713d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d'
   },
   {
@@ -520,7 +507,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['กระชังปลาแม่น้ำปราจีน', 'แม่น้ำปราจีนบุรี', 'ชุมชนริมน้ำ'],
     confirmations: 26,
     views: 312,
-    adminCompanyRef: 'จุดเฝ้าระวังน้ำแม่น้ำปราจีน (ยังไม่ยืนยันความเชื่อมโยงโรงงาน)',
     evidenceHash: '814e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e'
   },
   {
@@ -546,7 +532,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ถนนสายหลักกบินทร์บุรี', 'พื้นที่เกษตรรอบข้าง'],
     confirmations: 7,
     views: 112,
-    adminCompanyRef: 'สาขาโรงงานรีไซเคิลใน อ.กบินทร์บุรี (ข่าว Thai PBS)',
     evidenceHash: '915f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f'
   },
   {
@@ -572,7 +557,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['กลุ่มน้ำปนเปื้อนทิศเหนือ >450 ม.', 'บ่อน้ำเป็นกรด', 'พื้นที่เกษตร ต.เขาหินซ้อน'],
     confirmations: 29,
     views: 344,
-    adminCompanyRef: 'โรงงาน CT Steel ต.เขาหินซ้อน อ.พนมสารคาม (ถูกสั่งหยุด 16 ก.ค. 2024)',
     evidenceHash: '016a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a'
   },
   {
@@ -598,7 +582,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['คลองชลประทาน', 'ถนนบ้านโพธิ์ศรี–บุยายผ่อง', 'นาข้าว'],
     confirmations: 17,
     views: 218,
-    adminCompanyRef: 'ยังไม่ระบุชื่อบริษัทต้นทาง',
     evidenceHash: '117b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b'
   },
   {
@@ -624,7 +607,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ชุมชน ต.เกาะขนุน', 'พื้นที่เกษตร'],
     confirmations: 12,
     views: 154,
-    adminCompanyRef: 'สถานประกอบการลักลอบ ต.เกาะขนุน (จับกุมชาวจีน 2 ราย)',
     evidenceHash: '218c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c'
   },
   {
@@ -650,7 +632,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ่อฝังกลบขนาดใหญ่', 'แหล่งน้ำใต้ดิน ต.หนองแหน'],
     confirmations: 23,
     views: 289,
-    adminCompanyRef: 'KSD Recycle ต.หนองแหน อ.พนมสารคาม (20,974 ตัน)',
     evidenceHash: '319d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d'
   },
   {
@@ -676,7 +657,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ที่ดินฝังกลบ 11 ไร่', 'ชุมชน ต.หัวสำโรง', 'แหล่งน้ำเกษตร'],
     confirmations: 31,
     views: 376,
-    adminCompanyRef: 'พื้นที่ฝังกลบ 47,399 ตัน ต.หัวสำโรง อ.แปลงยาว',
     evidenceHash: '420e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e'
   },
   {
@@ -702,7 +682,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ลานกองกลางแจ้ง', 'พื้นที่เกษตร อ.แปลงยาว'],
     confirmations: 22,
     views: 267,
-    adminCompanyRef: 'KOK Recycle อ.แปลงยาว (>6,000 ตัน)',
     evidenceHash: '521f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f'
   },
   {
@@ -728,7 +707,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ้านน้ำซับ', 'บ่อน้ำชุมชน', 'พื้นที่เกษตร'],
     confirmations: 24,
     views: 295,
-    adminCompanyRef: 'ปลายทางทิ้ง ต.สระขวัญ (ไม่ระบุชื่อบริษัท)',
     evidenceHash: '622a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a'
   },
   {
@@ -754,7 +732,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ้านหนองไผ่ ม.5', 'ร่องน้ำสาธารณะ'],
     confirmations: 16,
     views: 194,
-    adminCompanyRef: 'ไม่ระบุชื่อบริษัท',
     evidenceHash: '723b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b'
   },
   {
@@ -780,7 +757,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['พื้นที่เกษตร ต.สระขวัญ-หนองบอน', 'บ่อน้ำเกษตร'],
     confirmations: 11,
     views: 141,
-    adminCompanyRef: 'ไม่ระบุชื่อบริษัท',
     evidenceHash: '824c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c'
   },
   {
@@ -806,7 +782,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ่อน้ำสีผิดปกติ', 'ชุมชน ต.ห้วยโจด'],
     confirmations: 18,
     views: 215,
-    adminCompanyRef: 'GPS โยงโรงงานประเภท 106 ต.เขาหินซ้อน จ.ฉะเชิงเทรา',
     evidenceHash: '925d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d'
   },
   {
@@ -832,7 +807,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['พื้นที่เกษตร ต.โนนหมากเค็ง'],
     confirmations: 6,
     views: 98,
-    adminCompanyRef: 'ไม่ระบุชื่อบริษัท',
     evidenceHash: '026e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e'
   },
   {
@@ -858,7 +832,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ไร่สับปะรด', 'บ้านเรือนประชาชน', 'น้ำเสียซึมผิวดิน'],
     confirmations: 27,
     views: 319,
-    adminCompanyRef: 'พื้นที่ ต.เขาไม้แก้ว อ.บางละมุง จ.ชลบุรี (ไม่ระบุชื่อบริษัท)',
     evidenceHash: '127f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f'
   },
   {
@@ -884,7 +857,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['พื้นที่อุตสาหกรรม-เกษตร ต.คลองกิ่ว', 'แหล่งน้ำชุมชน'],
     confirmations: 20,
     views: 251,
-    adminCompanyRef: 'กลุ่มโรงงานทุนต่างชาติพื้นที่ ~88 ไร่ ต.คลองกิ่ว (สั่งระงับ 17 กิจการ)',
     evidenceHash: '228a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a'
   },
   {
@@ -910,7 +882,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ชุมชน อ.พานทอง', 'ทางน้ำสาธารณะ'],
     confirmations: 9,
     views: 121,
-    adminCompanyRef: 'โรงงานถูกสั่งปิดเปิดใหม่ลับๆ อ.พานทอง',
     evidenceHash: '329b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b'
   },
   {
@@ -936,7 +907,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ชุมชน ต.นิคมพัฒนา', 'พื้นที่เกษตรรอบนิคม'],
     confirmations: 15,
     views: 184,
-    adminCompanyRef: 'กลุ่มอาคาร 15 แห่ง ต.นิคมพัฒนา (ไม่มีใบอนุญาต 9 แห่ง)',
     evidenceHash: '430c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c'
   },
   {
@@ -962,7 +932,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ชุมชน ต.พุแค', 'พื้นที่เกษตร'],
     confirmations: 13,
     views: 166,
-    adminCompanyRef: 'รถพ่วงขนกากมาจาก จ.ฉะเชิงเทรา (ยึดรถ 17 พ.ย. 2026)',
     evidenceHash: '531d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d'
   },
   {
@@ -988,7 +957,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ่อขยะ อบต. 8 ไร่', 'นาข้าว ต.โคกสะอาด', 'โรงเรียนและชุมชน'],
     confirmations: 30,
     views: 389,
-    adminCompanyRef: 'บ่อขยะ อบต. โคกสะอาด (ชุมชนถอดแยกครัวเรือน ไม่ใช่โรงงานเอกชน)',
     evidenceHash: '632e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e'
   },
   {
@@ -1014,7 +982,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ้านเรือน 12 หมู่บ้าน', 'โรงเรียนชุมชน', 'แปลงเกษตรรอบหมู่บ้าน'],
     confirmations: 19,
     views: 224,
-    adminCompanyRef: 'ผู้ค้ารายย่อยระดับครัวเรือน 139 ราย (ไม่ใช่โรงงาน)',
     evidenceHash: '733f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f'
   },
   {
@@ -1040,7 +1007,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['บ้านเรือน ต.แดงใหญ่', 'ลานบ้านชุมชน'],
     confirmations: 14,
     views: 179,
-    adminCompanyRef: 'ชุมชนคัดแยกครัวเรือน ต.แดงใหญ่ อ.บ้านใหม่ไชยพจน์ (แก้ความเข้าใจผิดเดิมที่ระบุ อ.พุทไธสง)',
     evidenceHash: '834a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a'
   },
   {
@@ -1066,7 +1032,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['จุดเผาสายไฟ', 'บ่อทิ้งเปิดบ้านอีเม้ง', 'นาข้าว'],
     confirmations: 12,
     views: 161,
-    adminCompanyRef: 'จุดเผาสายไฟชุมชน/บ่อทิ้งบ้านอีเม้ง',
     evidenceHash: '935b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b'
   },
   {
@@ -1092,7 +1057,6 @@ export const SEED_PINS = [
     nearbyFeatures: ['ชุมชน ต.บ้านเป้า'],
     confirmations: 4,
     views: 87,
-    adminCompanyRef: 'ชุมชนกรณีศึกษา (ไม่ระบุชื่อบริษัท)',
     evidenceHash: '036c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c'
   }
 ];
