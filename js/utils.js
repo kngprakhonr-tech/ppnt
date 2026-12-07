@@ -6,7 +6,7 @@
 import { SEVERITY_META, CONFIDENCE_META, STATUS_STEPS } from '../data/seedData.js?v=5';
 
 // Reference date matching the Dec 2026 report context
-export const REFERENCE_DATE = new Date('2026-12-07T15:40:00+07:00');
+export const REFERENCE_DATE = new Date();
 
 export function escapeHtml(str) {
   if (str === null || str === undefined) return '';

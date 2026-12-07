@@ -27,7 +27,8 @@ import { EWasteMap, MONO_TILE_URL } from './map.js?v=5';
 import { openPinDetailModal } from './modals.js?v=5';
 import { renderRankingContent, renderHealthView, renderAdminView } from './views.js?v=5';
 
-const STORAGE_KEY = 'ewaste_watch_th_state_v1';
+let adminToken = '';
+let pendingSave = Promise.resolve();
 
 const state = {
   pins: [],
@@ -58,50 +59,45 @@ let deviceGpsCoords = null;
 let uploadedWidePhoto = null;
 let uploadedClosePhoto = null;
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.pins) && parsed.pins.length > 0) {
-        state.pins = parsed.pins;
-        state.pendingQueue = Array.isArray(parsed.pendingQueue) ? parsed.pendingQueue : [];
-        state.auditLog = Array.isArray(parsed.auditLog) ? parsed.auditLog : [];
-        state.votedIds = Array.isArray(parsed.votedIds) ? parsed.votedIds : [];
-        return;
-      }
-    }
-  } catch {
-    // Fallback
-  }
-  state.pins = SEED_PINS.map((p) => ({ ...p }));
+function todayISO() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date()).reduce((result, part) => ({ ...result, [part.type]: part.value }), {});
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function todayThai() {
+  return new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: 'numeric'
+  }).format(new Date());
+}
+
+async function loadState() {
+  const response = await fetch('/api/state');
+  if (!response.ok) throw new Error('เชื่อมต่อฐานข้อมูลไม่ได้');
+  const data = await response.json();
+  state.pins = data.pins;
   state.pendingQueue = [];
-  state.auditLog = [
-    {
-      actor: 'ระบบ',
-      action: 'นำเข้าจุดตั้งต้น',
-      pinId: 'EW-2026-001..036',
-      detail: 'นำเข้า 36 จุดจากรายงานวันที่ 5 ธ.ค. 2026 พร้อมผูกตำบล-อำเภอ-จังหวัด',
-      time: '5 ธ.ค. 69'
-    }
-  ];
-  state.votedIds = [];
+  state.auditLog = [];
+  try { state.votedIds = JSON.parse(localStorage.getItem('ppnt_voted_ids') || '[]'); } catch { state.votedIds = []; }
 }
 
 function saveState() {
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        pins: state.pins,
-        pendingQueue: state.pendingQueue,
-        auditLog: state.auditLog,
-        votedIds: state.votedIds
-      })
-    );
-  } catch {
-    // Ignore quota overflow
-  }
+  const document = JSON.stringify({ pins: state.pins, pendingQueue: state.pendingQueue, auditLog: state.auditLog });
+  pendingSave = pendingSave.then(async () => {
+    const response = await fetch('/api/state', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...(adminToken ? { 'X-Admin-Token': adminToken } : {}) },
+      body: document
+    });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'บันทึกข้อมูลไม่สำเร็จ');
+    if (!adminToken) {
+      const saved = await response.json();
+      state.pins = saved.pins;
+      state.pendingQueue = [];
+      refreshDashboard();
+    }
+  }).catch((err) => showToast(err.message || 'บันทึกข้อมูลไม่สำเร็จ'));
 }
 
 function addAudit(actor, action, pinId, detail) {
@@ -113,6 +109,24 @@ function addAudit(actor, action, pinId, detail) {
     time: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })
   });
   saveState();
+}
+
+async function enterAdmin() {
+  if (!adminToken) {
+    adminToken = window.prompt('ใส่รหัสผู้ดูแลระบบที่ตั้งไว้ใน PPNT_ADMIN_TOKEN') || '';
+  }
+  if (!adminToken) return;
+  const response = await fetch('/api/admin/state', { headers: { 'X-Admin-Token': adminToken } });
+  if (!response.ok) {
+    adminToken = '';
+    showToast('เข้าสู่พื้นที่ผู้ดูแลไม่ได้ ตรวจสอบรหัส PPNT_ADMIN_TOKEN');
+    return;
+  }
+  const data = await response.json();
+  state.pins = data.pins;
+  state.pendingQueue = data.pendingQueue || [];
+  state.auditLog = data.auditLog || [];
+  renderAdminView(state, adminCallbacks);
 }
 
 function getFilteredPins() {
@@ -315,7 +329,7 @@ function openPinById(pinId) {
       if (!target) return;
       target.photoWide = processed.dataUrl;
       target.evidenceHash = processed.hash;
-      target.lastUpdated = '2026-12-07';
+      target.lastUpdated = todayISO();
       addAudit('ประชาชน', 'เพิ่มภาพติดตามผล (ลบ EXIF)', id, `SHA-256: ${processed.hash.slice(0, 12)}...`);
       refreshDashboard();
     },
@@ -323,7 +337,7 @@ function openPinById(pinId) {
       const target = state.pins.find((p) => p.id === id);
       if (target && target.status === 'reported') {
         target.status = 'forwarded';
-        target.lastUpdated = '2026-12-07';
+        target.lastUpdated = todayISO();
         addAudit('ประชาชน', 'ส่งต่อ Traffy Fondue', id, 'เปลี่ยนสถานะเป็นส่งต่อแล้ว');
         refreshDashboard();
       }
@@ -339,12 +353,29 @@ function confirmPinStillThere(pinId) {
     showToast('คุณได้กดยืนยันจุดนี้แล้ว');
     return;
   }
-  state.votedIds.push(pinId);
-  pin.confirmations = (pin.confirmations || 0) + 1;
-  pin.lastUpdated = '2026-12-07';
-  addAudit('ประชาชน', 'ยืนยันจุดยังอยู่', pinId, `ยอดยืนยันรวม ${pin.confirmations}`);
-  showToast(`บันทึกการยืนยันจุด ${pinId} แล้ว`);
-  refreshDashboard();
+  let clientId = localStorage.getItem('ppnt_client_id');
+  if (!clientId) {
+    clientId = crypto.randomUUID();
+    localStorage.setItem('ppnt_client_id', clientId);
+  }
+  fetch(`/api/pins/${encodeURIComponent(pinId)}/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clientId })
+  }).then(async (response) => {
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'บันทึกการยืนยันไม่ได้');
+    if (data.alreadyVoted) {
+      state.votedIds.push(pinId);
+      showToast('คุณได้กดยืนยันจุดนี้แล้ว');
+    } else {
+      Object.assign(pin, data.pin);
+      state.votedIds.push(pinId);
+      showToast(`บันทึกการยืนยันจุด ${pinId} แล้ว`);
+    }
+    localStorage.setItem('ppnt_voted_ids', JSON.stringify(state.votedIds));
+    refreshDashboard();
+  }).catch((err) => showToast(err.message || 'เชื่อมต่อ Flask ไม่ได้'));
 }
 
 function switchView(viewName) {
@@ -379,7 +410,7 @@ function switchView(viewName) {
   } else if (viewName === 'health') {
     renderHealthView();
   } else if (viewName === 'admin') {
-    renderAdminView(state, adminCallbacks);
+    enterAdmin().catch((err) => showToast(err.message || 'โหลดข้อมูลผู้ดูแลไม่สำเร็จ'));
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -418,7 +449,7 @@ const adminCallbacks = {
       }
     }
     pin[field] = value;
-    pin.lastUpdated = '2026-12-07';
+    pin.lastUpdated = todayISO();
     addAudit('ผู้ดูแล', `แก้ไข ${field}`, id, `${prev} → ${value}`);
     showToast(`อัปเดต ${id} เรียบร้อยแล้ว`);
     renderAdminView(state, adminCallbacks);
@@ -436,16 +467,25 @@ const adminCallbacks = {
     const [src] = state.pins.splice(srcIdx, 1);
     dst.confirmations = (dst.confirmations || 0) + (src.confirmations || 1);
     dst.findings += ` [รวมข้อมูลซ้ำจาก ${src.id}: ${src.village}]`;
-    dst.lastUpdated = '2026-12-07';
+    dst.lastUpdated = todayISO();
     addAudit('ผู้ดูแล', 'รวมรายงานซ้ำ', dst.id, `รวม ${src.id} เข้ากับ ${dst.id}`);
     showToast(`รวม ${src.id} เข้ากับ ${dst.id} เรียบร้อยแล้ว`);
     renderAdminView(state, adminCallbacks);
     renderKpis();
   },
-  onResetDemo: () => {
+  onResetDemo: async () => {
     if (!window.confirm('รีเซ็ตข้อมูลทั้งหมดกลับเป็น 36 จุดตั้งต้นจากรายงาน?')) return;
-    localStorage.removeItem(STORAGE_KEY);
-    loadState();
+    const response = await fetch('/api/admin/reset', { method: 'POST', headers: { 'X-Admin-Token': adminToken } });
+    if (!response.ok) {
+      showToast('รีเซ็ตข้อมูลไม่สำเร็จ');
+      return;
+    }
+    const data = await response.json();
+    state.pins = data.pins;
+    state.pendingQueue = data.pendingQueue;
+    state.auditLog = data.auditLog;
+    state.votedIds = [];
+    localStorage.removeItem('ppnt_voted_ids');
     renderAdminView(state, adminCallbacks);
     refreshDashboard();
     showToast('รีเซ็ตข้อมูลกลับเป็น 36 จุดตั้งต้นแล้ว');
@@ -609,7 +649,7 @@ function setupReportFormListeners() {
       ? fuzzCoordinates(selectedReportCoords.lat, selectedReportCoords.lng, 150)
       : { ...selectedReportCoords };
 
-    const newId = `EW-2026-${String(state.pins.length + state.pendingQueue.length + 1).padStart(3, '0')}`;
+    const newId = `EW-${todayISO().slice(0, 4)}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const hasBusinessName = detectBusinessName(`${findings} ${village}`);
 
     const newPin = {
@@ -623,8 +663,8 @@ function setupReportFormListeners() {
       lng: pubCoords.lng,
       isFuzzed: shouldFuzz,
       severity,
-      dateLabel: '7 ธ.ค. 2026',
-      lastUpdated: '2026-12-07',
+      dateLabel: todayThai(),
+      lastUpdated: todayISO(),
       findings,
       confidence: 'citizen_unverified',
       sourceLabel: 'ชาวบ้านแจ้ง (ไม่ระบุตัวตน)',
@@ -644,15 +684,11 @@ function setupReportFormListeners() {
       adminCompanyRef: hasBusinessName ? 'ตรวจพบคำระบุธุรกิจ รอผู้ดูแลกลั่นกรอง' : 'ไม่ระบุชื่อธุรกิจ'
     };
 
-    if (hasBusinessName) {
-      state.pendingQueue.unshift(newPin);
-      addAudit('Anti-SLAPP', 'พักเรื่องเข้าคิวผู้ดูแล', newId, `${province} ${subdistrict}`);
-      showToast(`ส่งรายงาน ${newId} เข้าคิวผู้ดูแลเพื่อตัดชื่อธุรกิจก่อนเผยแพร่`);
-    } else {
-      state.pins.unshift(newPin);
-      addAudit('ประชาชน', 'แจ้งจุดใหม่', newId, `${province} ${subdistrict} · ${SEVERITY_META[severity]?.shortLabel}`);
-      showToast(`บันทึกหมุดใหม่ ${newId} แล้ว (ชาวบ้านแจ้ง ยังไม่ตรวจสอบ)`);
-    }
+    state.pins.unshift(newPin);
+    addAudit('ประชาชน', 'แจ้งจุดใหม่', newId, `${province} ${subdistrict} · ${SEVERITY_META[severity]?.shortLabel}`);
+    showToast(hasBusinessName
+      ? `ส่งรายงาน ${newId} เข้าคิวตรวจโดยอัตโนมัติ`
+      : `บันทึกหมุดใหม่ ${newId} แล้ว (ชาวบ้านแจ้ง ยังไม่ตรวจสอบ)`);
 
     uploadedWidePhoto = null;
     uploadedClosePhoto = null;
@@ -671,8 +707,13 @@ function setupReportFormListeners() {
   });
 }
 
-function initApp() {
-  loadState();
+async function initApp() {
+  try {
+    await loadState();
+  } catch {
+    state.pins = SEED_PINS.map((p) => ({ ...p }));
+    showToast('เชื่อมต่อ Flask ไม่ได้ กำลังแสดงข้อมูลตัวอย่างแบบอ่านอย่างเดียว');
+  }
 
   const provSelect = document.getElementById('provinceSelect');
   if (provSelect) {
