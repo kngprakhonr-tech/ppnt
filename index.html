@@ -135,8 +135,9 @@ body {
 .issues-grid::-webkit-scrollbar { display: none; }
 .issue-card { flex: 0 0 164px; scroll-snap-align: start; background: #ffffff; border-radius: 15px; border: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(20, 34, 26, 0.05); cursor: pointer; transition: transform 0.15s ease; }
 .issue-card:hover { transform: translateY(-2px); }
-.issue-visual { position: relative; height: 78px; background: #183527; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.issue-visual img { width: 100%; height: 100%; object-fit: cover; }
+.issue-visual { position: relative; height: 96px; background: #183527; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.issue-visual img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.row-thumb { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; display: block; margin-top: 2px; }
 .status-pill { position: absolute; top: 7px; left: 7px; font-size: 10px; font-weight: 600; padding: 2.5px 8px; border-radius: 999px; line-height: 1.35; }
 .status-pill.pending { background: var(--rosy); color: #ffffff; }
 .status-pill.progress { background: var(--ochre); color: #ffffff; }
@@ -585,7 +586,7 @@ const ISSUES = [
     voted: false,
     agency: 'สำนักการโยธา',
     time: '15 นาทีที่แล้ว',
-    photo: null
+    photo: './assets/issue-road.jpg'
   },
   {
     id: 'iss-2',
@@ -602,7 +603,7 @@ const ISSUES = [
     voted: true,
     agency: 'การไฟฟ้านครหลวง',
     time: '2 ชม. ที่แล้ว',
-    photo: null
+    photo: './assets/issue-light.jpg'
   },
   {
     id: 'iss-3',
@@ -619,7 +620,7 @@ const ISSUES = [
     voted: false,
     agency: 'สำนักการระบายน้ำ',
     time: 'เมื่อวาน',
-    photo: null
+    photo: './assets/issue-water.jpg'
   },
   {
     id: 'iss-4',
@@ -636,7 +637,7 @@ const ISSUES = [
     voted: false,
     agency: 'สำนักงานเขต (ฝ่ายรักษาความสะอาด)',
     time: '4 ชม. ที่แล้ว',
-    photo: null
+    photo: './assets/issue-trash.jpg'
   }
 ];
 
@@ -832,6 +833,7 @@ function renderAllIssuesList() {
         </div>
         <span class="row-badge ${it.status}">${STATUS_LABELS[it.status]}</span>
       </div>
+      ${it.photo ? `<img src="${it.photo}" alt="${it.title}" class="row-thumb" loading="lazy" />` : ''}
       <div class="row-meta">${it.desc}</div>
       <div class="row-top" style="margin-top:2px;">
         <span class="row-meta">หน่วยงาน: <strong>${it.agency}</strong></span>
