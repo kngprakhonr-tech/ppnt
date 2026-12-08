@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+data/*.sqlite3
+data/*.sqlite3-*
+uploads/
+.env
+.env.*
+!.env.example
+data/private_seed_refs.json

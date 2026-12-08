@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Sign in · PPNT</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f3f6f3; color: #18352d; font: 16px/1.5 system-ui, sans-serif; }
+    main { width: min(100%, 420px); padding: 36px; border: 1px solid #dbe5df; border-radius: 20px; background: #fff; box-shadow: 0 16px 48px #18352d12; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    p { color: #52675f; }
+    .google, button { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #cdd9d2; border-radius: 10px; background: white; color: #18352d; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
+    .google:hover, button:hover { background: #f7faf8; }
+    .google-mark { width: 20px; height: 20px; display: inline-grid; place-items: center; color: #4285f4; font-weight: 800; }
+    .hint, #account { font-size: 14px; }
+    .message { margin: 18px 0; padding: 12px; border-radius: 8px; background: #fff4e5; color: #704710; }
+    .message.success { background: #e9f7ee; color: #235b38; }
+    [hidden] { display: none !important; }
+    a.back { display: inline-block; margin-top: 24px; color: #315d4d; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sign in to PPNT</h1>
+    <p>Use your Google account to sign in. Your first sign-in creates your account automatically.</p>
+    {% if error %}<div class="message" role="alert">{{ error }}</div>{% endif %}
+    <div id="success" class="message success" role="status" hidden>You're signed in.</div>
+    <div id="account" hidden></div>
+    <a id="google" class="google" href="{{ url_for('start_google_auth') }}">
+      <span class="google-mark" aria-hidden="true">G</span>
+      Continue with Google
+    </a>
+    <button id="logout" type="button" hidden>Sign out</button>
+    <p class="hint">New here? No separate password is needed. Google sign-in creates your PPNT account on your first visit.</p>
+    <a class="back" href="/">Back to the dashboard</a>
+  </main>
+  <script>
+    (async () => {
+      try {
+        const response = await fetch("{{ url_for('auth_me') }}", { credentials: "same-origin" });
+        const result = await response.json();
+        if (result.authenticated) {
+          document.getElementById("google").hidden = true;
+          document.getElementById("logout").hidden = false;
+          const account = document.getElementById("account");
+          account.textContent = result.user.email || result.user.user_metadata?.full_name || "Signed in";
+          account.hidden = false;
+          if (new URLSearchParams(location.search).has("signed_in")) document.getElementById("success").hidden = false;
+        }
+      } catch (_) { /* The page remains usable if the status check is temporarily unavailable. */ }
+      document.getElementById("logout").addEventListener("click", async () => {
+        await fetch("{{ url_for('auth_logout') }}", { method: "POST", credentials: "same-origin" });
+        location.assign("{{ url_for('login_page') }}");
+      });
+    })();
+  </script>
+</body>
+</html>
