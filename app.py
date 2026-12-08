@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import base64
 import binascii
 import hashlib
@@ -1054,11 +1055,13 @@ def update_pin(pin_id):
                 events.append(audit(context["label"], "เพิ่มภาพติดตามผล", pin_id, "เพิ่มหลักฐานภาพใหม่"))
         else:
             events.append(audit(actor, "แก้ไขจุด", pin_id, ", ".join(sorted(changes))))
+        old_status = pin.get("status")
         pin.update(changes)
         pin["lastUpdated"] = now_date()
         put_pin(db, pin)
         for event in events:
             add_audit(db, event)
+    line_bot.notify_status_change(pin, old_status)
     return jsonify(pin if actor else public_pin(pin))
 
 
@@ -1216,6 +1219,11 @@ def reset_demo():
         document = {"pins": json.loads(SEED_PATH.read_text(encoding="utf-8")), "pendingQueue": [], "auditLog": [audit(actor, "รีเซ็ตข้อมูล", "ทั้งหมด", "คืนค่าจุดตั้งต้น")]}
         write_state(db, document)
     return jsonify(document)
+
+
+import line_bot  # noqa: E402  (needs the storage helpers above)
+
+app.register_blueprint(line_bot.create_blueprint(sys.modules[__name__]))
 
 
 if __name__ == "__main__":
