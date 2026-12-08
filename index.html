@@ -34,131 +34,137 @@
 
 body {
   font-family: var(--font-main);
-  font-size: 14px;
-  line-height: 1.5;
-  background: radial-gradient(circle at 50% 0%, #2e6b4f 0%, #0e241a 74%);
+  font-size: 14.5px;
+  line-height: 1.55;
+  background: var(--bg-app);
   color: var(--ink);
-  height: 100vh;
-  overflow: hidden;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 12px;
+  min-height: 100vh;
+  margin: 0;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-.app-stage { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
+.app-stage { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
 
 .phone-shell {
-  width: 390px;
-  height: 844px;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  min-height: 100vh;
   background: var(--bg-app);
-  border-radius: 44px;
-  box-shadow: 0 34px 86px rgba(10, 28, 19, 0.72), 0 0 0 8px #182b21, 0 0 0 10px #3a5646;
   display: flex;
   flex-direction: column;
   position: relative;
-  overflow: hidden;
 }
 
-@media (max-width: 430px) {
-  body { padding: 0; background: var(--bg-app); height: 100dvh; }
-  .phone-shell { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; box-shadow: none; }
-  .status-bar { display: none; }
+/* Header (Responsive Desktop + Mobile) */
+.top-header {
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  background: rgba(246, 245, 240, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
 }
-
-/* Status Bar */
-.status-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px 4px; background: var(--bg-app); color: var(--ink); flex-shrink: 0; }
-.status-time { font-size: 14px; font-weight: 600; width: 48px; }
-.dynamic-island { width: 102px; height: 25px; border-radius: 999px; background: #0e1c15; }
-.status-icons { display: flex; align-items: center; gap: 5px; width: 64px; justify-content: flex-end; }
-
-/* Header */
-.top-header { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; padding: 6px 16px 10px; background: var(--bg-app); flex-shrink: 0; }
-.header-icon-btn { width: 36px; height: 36px; border: none; background: transparent; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%; position: relative; }
+.top-header-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 20px;
+}
+.header-icon-btn { width: 38px; height: 38px; border: none; background: transparent; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%; position: relative; }
 .header-icon-btn:hover { background: rgba(46, 107, 79, 0.1); }
-.brand-lockup { display: flex; flex-direction: column; align-items: center; text-decoration: none; }
-.brand-megaphone { margin-bottom: 1px; }
-.brand-title { font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2; }
-.brand-tagline { font-size: 10.5px; font-weight: 500; color: var(--gold); letter-spacing: 0.02em; margin-top: 1px; white-space: nowrap; }
-.header-right { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-.notif-badge { position: absolute; top: 1px; right: 1px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--rosy); color: #ffffff; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--bg-app); }
+.brand-lockup { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand-text-col { display: flex; flex-direction: column; }
+.brand-title { font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.15; }
+.brand-tagline { font-size: 11px; font-weight: 500; color: var(--gold); letter-spacing: 0.01em; white-space: nowrap; }
 
-/* Main Scroll */
-.main-scroll { flex: 1; overflow-y: auto; padding-bottom: 18px; scrollbar-width: none; }
-.main-scroll::-webkit-scrollbar { display: none; }
+.desktop-nav { display: flex; align-items: center; gap: 4px; }
+.d-nav-btn { border: none; background: transparent; color: var(--body); padding: 8px 14px; border-radius: 999px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; }
+.d-nav-btn:hover { background: var(--sage-soft); color: var(--gold-deep); }
+.d-nav-btn.active { background: var(--gold); color: #ffffff; font-weight: 600; }
+
+.header-right { display: flex; align-items: center; gap: 8px; }
+.desktop-report-btn { background: var(--gold); color: #ffffff; border: none; border-radius: 999px; padding: 8px 16px; font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.desktop-report-btn:hover { background: var(--gold-deep); }
+.notif-badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--rosy); color: #ffffff; font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--bg-app); }
+
+/* Main Content Container */
+.main-scroll { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px 20px 48px; }
 .tab-view { display: none; }
 .tab-view.active { display: block; animation: fadeUp 0.2s ease; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
+/* Desktop 2-Column Home Layout */
+.home-grid-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+.home-main-col { min-width: 0; }
+.home-side-col { position: sticky; top: 82px; }
+
 /* Search Row */
-.search-row { display: flex; align-items: center; gap: 9px; padding: 2px 16px 12px; }
-.search-pill { flex: 1; display: flex; align-items: center; gap: 8px; height: 42px; background: #ffffff; border: 1px solid var(--border); border-radius: 999px; padding: 0 14px; }
-.search-pill:focus-within { border-color: var(--gold); background: #ffffff; }
+.search-row { display: flex; align-items: center; gap: 10px; padding: 0 0 14px; }
+.search-pill { flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; background: #ffffff; border: 1px solid var(--border); border-radius: 999px; padding: 0 16px; }
+.search-pill:focus-within { border-color: var(--gold); }
 .search-svg { color: var(--muted); flex-shrink: 0; }
-.search-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit; font-size: 13.5px; font-weight: 400; color: var(--ink); }
+.search-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit; font-size: 14px; color: var(--ink); }
 .search-input::placeholder { color: var(--muted); }
-.filter-circle-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--gold); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+.filter-circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: var(--gold); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
 
 /* Hero Banner */
-.hero-wrap { padding: 0 16px 14px; }
-.hero-banner { position: relative; min-height: 192px; border-radius: 20px; background: linear-gradient(125deg, #163728 0%, #2e6b4f 100%); overflow: hidden; box-shadow: 0 10px 24px rgba(22, 55, 40, 0.26); }
-.hero-art { position: absolute; right: -12px; top: 8px; opacity: 0.94; pointer-events: none; }
-.hero-text { position: relative; z-index: 2; padding: 18px 16px 16px; max-width: 68%; }
-.hero-script { font-style: italic; font-size: 12.5px; font-weight: 500; color: var(--sage); margin-bottom: 4px; }
-.hero-heading { font-size: 25px; font-weight: 700; line-height: 1.24; color: #ffffff; }
+.hero-wrap { padding: 0 0 16px; }
+.hero-banner { position: relative; min-height: 186px; border-radius: 20px; background: linear-gradient(125deg, #163728 0%, #2e6b4f 100%); overflow: hidden; box-shadow: 0 10px 24px rgba(22, 55, 40, 0.22); }
+.hero-art { position: absolute; right: 4px; top: 6px; opacity: 0.94; pointer-events: none; }
+.hero-text { position: relative; z-index: 2; padding: 22px 22px 20px; max-width: 72%; }
+.hero-script { font-style: italic; font-size: 13px; font-weight: 500; color: var(--sage); margin-bottom: 4px; }
+.hero-heading { font-size: 26px; font-weight: 700; line-height: 1.24; color: #ffffff; }
 .hero-gold { color: var(--sage); }
-.hero-desc { font-size: 12.5px; font-weight: 400; line-height: 1.5; color: #e6efe9; margin-top: 6px; }
-.hero-cta { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; background: var(--sage); color: #14221a; border: none; border-radius: 999px; padding: 7px 9px 7px 15px; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.cta-arrow-circle { width: 20px; height: 20px; border-radius: 50%; background: #163728; color: var(--sage); display: inline-flex; align-items: center; justify-content: center; }
+.hero-desc { font-size: 13px; font-weight: 400; line-height: 1.55; color: #e6efe9; margin-top: 6px; }
+.hero-cta { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; background: var(--sage); color: #14221a; border: none; border-radius: 999px; padding: 8px 11px 8px 16px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cta-arrow-circle { width: 22px; height: 22px; border-radius: 50%; background: #163728; color: var(--sage); display: inline-flex; align-items: center; justify-content: center; }
 
 /* Category Row */
-.cat-row { display: flex; gap: 10px; padding: 2px 16px 14px; overflow-x: auto; scrollbar-width: none; }
+.cat-row { display: flex; gap: 12px; padding: 2px 0 18px; overflow-x: auto; scrollbar-width: none; }
 .cat-row::-webkit-scrollbar { display: none; }
-.cat-item { border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font-family: inherit; flex: 0 0 auto; min-width: 58px; }
-.cat-circle { width: 46px; height: 46px; border-radius: 50%; background: #ffffff; border: 1px solid var(--border); color: var(--body); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 9px rgba(20, 34, 26, 0.05); transition: all 0.16s ease; }
+.cat-item { border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font-family: inherit; flex: 0 0 auto; min-width: 64px; }
+.cat-circle { width: 48px; height: 48px; border-radius: 50%; background: #ffffff; border: 1px solid var(--border); color: var(--body); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 9px rgba(20, 34, 26, 0.05); transition: all 0.16s ease; }
 .cat-item.active .cat-circle { background: var(--gold); border-color: var(--gold); color: var(--sage); box-shadow: 0 5px 12px rgba(46, 107, 79, 0.28); }
-.cat-label { font-size: 11px; font-weight: 500; color: var(--muted); text-align: center; line-height: 1.3; white-space: nowrap; }
+.cat-label { font-size: 11.5px; font-weight: 500; color: var(--muted); text-align: center; line-height: 1.3; white-space: nowrap; }
 .cat-item.active .cat-label { color: var(--gold-deep); font-weight: 600; }
 
 /* Section Header */
-.section-block { padding: 0 16px 16px; }
-.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.section-title { font-size: 16.5px; font-weight: 700; color: var(--ink); line-height: 1.3; }
-.view-all-link { display: inline-flex; align-items: center; gap: 3px; border: none; background: transparent; color: var(--gold); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.section-block { padding: 0 0 18px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.section-title { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.view-all-link { display: inline-flex; align-items: center; gap: 3px; border: none; background: transparent; color: var(--gold); font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 
-/* Issues Spacious Horizontal Cards */
-.issues-grid { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; scrollbar-width: none; }
-.issues-grid::-webkit-scrollbar { display: none; }
-.issue-card { flex: 0 0 164px; scroll-snap-align: start; background: #ffffff; border-radius: 15px; border: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(20, 34, 26, 0.05); cursor: pointer; transition: transform 0.15s ease; }
+/* Issues Responsive Grid */
+.issues-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.issue-card { background: #ffffff; border-radius: 15px; border: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(20, 34, 26, 0.05); cursor: pointer; transition: transform 0.15s ease; }
 .issue-card:hover { transform: translateY(-2px); }
-.issue-visual { position: relative; height: 96px; background: #183527; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.issue-visual { position: relative; height: 118px; background: #183527; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .issue-visual img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.row-thumb { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; display: block; margin-top: 2px; }
-.status-pill { position: absolute; top: 7px; left: 7px; font-size: 10px; font-weight: 600; padding: 2.5px 8px; border-radius: 999px; line-height: 1.35; }
+.row-thumb { width: 100%; height: 140px; object-fit: cover; border-radius: 10px; display: block; margin-top: 2px; }
+.status-pill { position: absolute; top: 8px; left: 8px; font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; line-height: 1.35; }
 .status-pill.pending { background: var(--rosy); color: #ffffff; }
 .status-pill.progress { background: var(--ochre); color: #ffffff; }
 .status-pill.done { background: var(--sage); color: #14221a; }
-.issue-body { padding: 10px; display: flex; flex-direction: column; flex: 1; }
-.issue-title { font-size: 13.5px; font-weight: 600; color: var(--ink); line-height: 1.38; }
-.issue-desc { font-size: 11.5px; font-weight: 400; color: var(--body); line-height: 1.48; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: 1; }
-.issue-loc { font-size: 11px; color: var(--gold); font-weight: 500; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
-.issue-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
-.upvote-btn { border: none; background: var(--sage-soft); color: var(--gold-deep); font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 999px; cursor: pointer; }
+.issue-body { padding: 12px; display: flex; flex-direction: column; flex: 1; }
+.issue-title { font-size: 14.5px; font-weight: 600; color: var(--ink); line-height: 1.38; }
+.issue-desc { font-size: 12.5px; font-weight: 400; color: var(--body); line-height: 1.5; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: 1; }
+.issue-loc { font-size: 11.5px; color: var(--gold); font-weight: 500; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+.issue-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.upvote-btn { border: none; background: var(--sage-soft); color: var(--gold-deep); font-family: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
 .upvote-btn.voted { background: var(--gold); color: #ffffff; }
-.open-btn { width: 26px; height: 26px; border-radius: 50%; border: none; background: var(--gold); color: #ffffff; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.open-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--gold); color: #ffffff; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 
 /* Home Map Section (Real Leaflet OSM) */
-.home-map-card { position: relative; height: 176px; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); background: #e6efe9; box-shadow: 0 8px 20px rgba(22, 55, 40, 0.12); }
+.home-map-card { position: relative; height: 390px; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); background: #e6efe9; box-shadow: 0 8px 20px rgba(22, 55, 40, 0.12); }
 .leaflet-fill { width: 100%; height: 100%; z-index: 1; }
-.map-overlay-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 450; background: rgba(20, 34, 26, 0.88); backdrop-filter: blur(4px); border-radius: 11px; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; }
-.map-legend { font-size: 11px; font-weight: 400; color: #f1efe9; display: flex; align-items: center; gap: 7px; }
+.map-overlay-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 450; background: rgba(20, 34, 26, 0.9); backdrop-filter: blur(4px); border-radius: 12px; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.map-legend { font-size: 11.5px; font-weight: 400; color: #f1efe9; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .map-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
 .dot-y { background: var(--rosy); } .dot-o { background: var(--ochre); } .dot-g { background: var(--sage); }
-.pin-quick-btn { background: var(--sage); color: #14221a; border: none; border-radius: 999px; padding: 5px 11px; font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.pin-quick-btn { background: var(--sage); color: #14221a; border: none; border-radius: 999px; padding: 5px 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 
 /* Leaflet Custom Pin Dots */
 .fn-pin-wrap { background: transparent; border: none; }
@@ -167,122 +173,146 @@ body {
 .leaflet-control-attribution { font-size: 9px !important; background: rgba(255, 255, 255, 0.72) !important; }
 
 /* Subpages */
-.sub-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 12px; }
-.sub-head h2 { font-size: 18px; font-weight: 700; color: var(--ink); }
-.gold-pill { background: var(--sage-soft); color: var(--gold-deep); font-size: 12px; font-weight: 600; padding: 4px 11px; border-radius: 999px; }
-.gold-action-sm { background: var(--gold); color: #ffffff; border: none; border-radius: 999px; padding: 6px 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-.status-chips, .cat-pills { display: flex; gap: 7px; padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; }
+.sub-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 14px; }
+.sub-head h2 { font-size: 20px; font-weight: 700; color: var(--ink); }
+.gold-pill { background: var(--sage-soft); color: var(--gold-deep); font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+.gold-action-sm { background: var(--gold); color: #ffffff; border: none; border-radius: 999px; padding: 7px 14px; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.status-chips, .cat-pills { display: flex; gap: 8px; padding: 0 0 14px; overflow-x: auto; scrollbar-width: none; }
 .cat-pills { padding: 0; flex-wrap: wrap; }
-.chip { border: 1px solid var(--border); background: #ffffff; color: var(--body); border-radius: 999px; padding: 6px 13px; font-family: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.chip { border: 1px solid var(--border); background: #ffffff; color: var(--body); border-radius: 999px; padding: 6px 14px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .chip.active { background: var(--gold); color: #ffffff; border-color: var(--gold); font-weight: 600; }
-.stack-list { padding: 0 16px; display: flex; flex-direction: column; gap: 11px; }
-.row-card { background: #ffffff; border: 1px solid var(--border); border-radius: 15px; padding: 13px; display: flex; flex-direction: column; gap: 7px; box-shadow: 0 2px 8px rgba(20, 34, 26, 0.04); }
+.stack-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.row-card { background: #ffffff; border: 1px solid var(--border); border-radius: 15px; padding: 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 2px 8px rgba(20, 34, 26, 0.04); }
 .row-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.row-title { font-size: 14.5px; font-weight: 600; color: var(--ink); line-height: 1.4; }
-.row-meta { font-size: 12.5px; font-weight: 400; color: var(--body); line-height: 1.5; }
+.row-title { font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.4; }
+.row-meta { font-size: 13px; font-weight: 400; color: var(--body); line-height: 1.5; }
 .row-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .row-badge.pending { background: var(--rosy-soft); color: #7e3f3b; }
 .row-badge.progress { background: var(--ochre-soft); color: #7c5b16; }
 .row-badge.done { background: var(--sage-soft); color: var(--gold-deep); }
 
 /* Report Form & Pin Picker Map */
-.report-form { padding: 0 16px; display: flex; flex-direction: column; gap: 13px; }
+.report-form { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; background: #ffffff; border: 1px solid var(--border); border-radius: 18px; padding: 20px; }
 .form-group { display: flex; flex-direction: column; gap: 6px; }
-.form-label { font-size: 13px; font-weight: 600; color: var(--ink); }
-.picker-map { position: relative; height: 185px; border-radius: 14px; overflow: hidden; border: 2px solid var(--gold); background: #e6efe9; }
-.gps-locate-pill { position: absolute; right: 8px; bottom: 8px; z-index: 450; background: #ffffff; color: var(--gold-deep); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(20, 34, 26, 0.22); }
-.coord-readout { font-size: 12px; color: var(--gold-deep); background: var(--sage-soft); border: 1px solid #c7dccc; border-radius: 9px; padding: 8px 10px; font-weight: 500; line-height: 1.45; }
-.text-field, .text-area { border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; font-family: inherit; font-size: 13.5px; font-weight: 400; line-height: 1.5; outline: none; background: #ffffff; color: var(--ink); }
-.text-field:focus, .text-area:focus { border-color: var(--gold); background: #ffffff; }
-.upload-box { border: 1.5px dashed #bfd0c3; border-radius: 11px; padding: 12px; text-align: center; font-size: 13px; color: var(--body); cursor: pointer; background: #ffffff; }
-.submit-gold-btn { width: 100%; background: var(--gold); color: #ffffff; border: none; border-radius: 12px; padding: 13px; font-family: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.form-label { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.picker-map { position: relative; height: 220px; border-radius: 14px; overflow: hidden; border: 2px solid var(--gold); background: #e6efe9; }
+.gps-locate-pill { position: absolute; right: 10px; bottom: 10px; z-index: 450; background: #ffffff; color: var(--gold-deep); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(20, 34, 26, 0.22); }
+.coord-readout { font-size: 12.5px; color: var(--gold-deep); background: var(--sage-soft); border: 1px solid #c7dccc; border-radius: 9px; padding: 8px 12px; font-weight: 500; line-height: 1.45; }
+.privacy-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--body); background: var(--bg-app); padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; }
+.text-field, .text-area { border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; font-family: inherit; font-size: 14px; font-weight: 400; line-height: 1.5; outline: none; background: #ffffff; color: var(--ink); }
+.text-field:focus, .text-area:focus { border-color: var(--gold); }
+.upload-box { border: 1.5px dashed #bfd0c3; border-radius: 11px; padding: 14px; text-align: center; font-size: 13.5px; color: var(--body); cursor: pointer; background: var(--bg-app); }
+.submit-gold-btn { width: 100%; background: var(--gold); color: #ffffff; border: none; border-radius: 12px; padding: 13px; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .submit-gold-btn:hover { background: var(--gold-deep); }
 
 /* Full Map Tab */
-.full-map-box { margin: 0 16px 12px; height: 340px; border-radius: 18px; overflow: hidden; position: relative; border: 1px solid var(--border); background: #e6efe9; }
-.map-preview-wrap { padding: 0 16px; }
+.full-map-box { margin: 0 0 14px; height: 480px; border-radius: 18px; overflow: hidden; position: relative; border: 1px solid var(--border); background: #e6efe9; }
+.map-preview-wrap { padding: 0; }
 
-/* Timeline in Tracking */
-.timeline { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 9px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
+/* Timeline in Tracking (Citizen Read-Only Status) */
+.timeline { display: flex; justify-content: space-between; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .tl-step.active { color: var(--gold-deep); font-weight: 600; }
-.sim-gov-btn { margin-top: 6px; border: 1px solid var(--border); background: var(--sage-soft); color: var(--gold-deep); border-radius: 9px; padding: 6px 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; align-self: flex-start; }
+.citizen-note { font-size: 12px; color: var(--muted); background: var(--bg-app); border-radius: 8px; padding: 7px 10px; margin-top: 4px; }
 
-/* Bottom Nav */
-.bottom-nav { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: #ffffff; border-top: 1px solid var(--border); box-shadow: 0 -4px 16px rgba(20, 34, 26, 0.05); padding: 6px 4px 4px; position: relative; flex-shrink: 0; }
-.nav-btn { border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 500; cursor: pointer; padding: 4px 0; }
-.nav-btn.active { color: var(--gold); font-weight: 600; }
-.nav-report-fab { width: 58px; height: 58px; border-radius: 50%; border: none; background: var(--gold); color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; margin: -22px auto 0; font-family: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 16px rgba(46, 107, 79, 0.42); }
-.home-indicator-wrap { background: #ffffff; padding: 4px 0 7px; display: flex; justify-content: center; flex-shrink: 0; }
-.home-indicator { width: 130px; height: 4.5px; border-radius: 999px; background: var(--ink); }
+/* Citizen External Forward Actions in Modal */
+.forward-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.btn-fwd-outline { flex: 1; text-align: center; border: 1px solid var(--gold); background: var(--sage-soft); color: var(--gold-deep); border-radius: 10px; padding: 9px 12px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.btn-fwd-outline:hover { background: var(--sage); }
+
+/* Mobile Bottom Nav (Hidden on Desktop, Shown on Mobile) */
+.bottom-nav { display: none; }
 
 /* Modal */
-.modal-backdrop { position: absolute; inset: 0; background: rgba(20, 34, 26, 0.52); display: flex; align-items: flex-end; z-index: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(20, 34, 26, 0.56); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 600; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
 .modal-backdrop.open { opacity: 1; pointer-events: auto; }
-.bottom-sheet { width: 100%; background: #ffffff; border-radius: 22px 22px 0 0; padding: 12px 18px 24px; transform: translateY(100%); transition: transform 0.22s ease; }
+.bottom-sheet { width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; background: #ffffff; border-radius: 20px; padding: 16px 20px 22px; transform: translateY(16px); transition: transform 0.22s ease; box-shadow: 0 24px 60px rgba(10, 28, 19, 0.35); }
 .modal-backdrop.open .bottom-sheet { transform: translateY(0); }
 .sheet-handle { width: 40px; height: 4px; border-radius: 999px; background: #cbd5ce; margin: 0 auto 14px; }
 
 /* Toast */
-.toast { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(14px); background: #163728; color: #ffffff; border: 1px solid var(--sage); font-size: 12.5px; font-weight: 500; padding: 9px 16px; border-radius: 999px; opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: nowrap; z-index: 700; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(14px); background: #163728; color: #ffffff; border: 1px solid var(--sage); font-size: 13px; font-weight: 500; padding: 10px 18px; border-radius: 999px; opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: nowrap; z-index: 700; box-shadow: 0 8px 24px rgba(10, 28, 19, 0.3); }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Mobile Responsive (< 768px): Sleek Mobile App Mode */
+@media (max-width: 768px) {
+  .top-header-inner { padding: 8px 14px; }
+  .desktop-nav, .desktop-report-btn { display: none; }
+  .main-scroll { padding: 14px 14px 92px; }
+  .home-grid-layout { grid-template-columns: 1fr; gap: 16px; }
+  .home-side-col { position: static; }
+  .home-map-card { height: 210px; }
+  .full-map-box { height: 340px; }
+  .issues-grid { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; scrollbar-width: none; }
+  .issues-grid::-webkit-scrollbar { display: none; }
+  .issue-card { flex: 0 0 172px; scroll-snap-align: start; }
+  .issue-visual { height: 96px; }
+  .stack-list { grid-template-columns: 1fr; }
+  .report-form { padding: 16px; border-radius: 14px; }
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .bottom-sheet { max-width: 100%; border-radius: 22px 22px 0 0; }
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    background: #ffffff;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(20, 34, 26, 0.06);
+    padding: 6px 4px 10px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 500;
+  }
+  .nav-btn { border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 500; cursor: pointer; padding: 4px 0; }
+  .nav-btn.active { color: var(--gold); font-weight: 600; }
+  .nav-report-fab { width: 56px; height: 56px; border-radius: 50%; border: none; background: var(--gold); color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; margin: -24px auto 0; font-family: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 16px rgba(46, 107, 79, 0.42); }
+  .toast { bottom: 86px; }
+}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 </head>
 <body>
   <div class="app-stage">
     <div class="phone-shell" id="appShell">
-      <!-- iOS Status Bar -->
-      <div class="status-bar" aria-hidden="true">
-        <span class="status-time">9:41</span>
-        <div class="dynamic-island"></div>
-        <div class="status-icons">
-          <svg width="16" height="11" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="0.8"/><rect x="4.5" y="5" width="3" height="7" rx="0.8"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.8"/><rect x="13.5" y="0" width="3" height="12" rx="0.8"/></svg>
-          <svg width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2C5.2 0.8 10.8 0.8 14.5 4.2"/><path d="M4.2 7C6.4 5 9.6 5 11.8 7"/><circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/></svg>
-          <svg width="23" height="11" viewBox="0 0 25 12" fill="none"><rect x="0.7" y="1" width="20.6" height="10" rx="2.6" stroke="currentColor" stroke-width="1.3"/><rect x="2.6" y="2.8" width="16.8" height="6.4" rx="1.2" fill="currentColor"/><path d="M23 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        </div>
-      </div>
-
-      <!-- Top Header: โลโก้โทรโข่ง + ฟังหน่อย -->
+      <!-- Top Header: Responsive Desktop + Mobile -->
       <header class="top-header">
-        <button class="header-icon-btn" id="menuBtn" aria-label="เมนู">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="3" y1="6.5" x2="21" y2="6.5"/>
-            <line x1="3" y1="12" x2="21" y2="12"/>
-            <line x1="3" y1="17.5" x2="21" y2="17.5"/>
-          </svg>
-        </button>
-
-        <a href="#home" class="brand-lockup" id="brandHomeBtn" aria-label="ฟังหน่อย หน้าหลัก">
-          <!-- Megaphone Icon -->
-          <svg class="brand-megaphone" width="24" height="22" viewBox="0 0 28 24" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="megaGrad" x1="2" y1="4" x2="24" y2="18" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#1F4E38"/>
-                <stop offset="55%" stop-color="#2E6B4F"/>
-                <stop offset="100%" stop-color="#6B8A45"/>
-              </linearGradient>
-            </defs>
-            <path d="M21.5 3.2L10.5 8H5.5C3.8 8 2.5 9.3 2.5 11v2c0 1.7 1.3 3 3 3h1.2l1.6 4.8c.3.8 1 1.2 1.8 1.2.9 0 1.6-.8 1.4-1.7L10.4 16h.1l11 4.8c.9.4 2-.3 2-1.3V4.5c0-1-1.1-1.7-2-1.3z" fill="url(#megaGrad)"/>
-            <path d="M25.2 9.2c1.1 1.6 1.1 4 0 5.6" stroke="#2E6B4F" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-          <span class="brand-title">ฟังหน่อย</span>
-          <span class="brand-tagline">— เสียงประชาชน ถึงภาครัฐ —</span>
-        </a>
-
-        <div class="header-right">
-          <button class="header-icon-btn" id="profileBtn" aria-label="บัญชีของฉัน">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
+        <div class="top-header-inner">
+          <a href="#home" class="brand-lockup" id="brandHomeBtn" aria-label="ฟังหน่อย หน้าหลัก">
+            <svg class="brand-megaphone" width="26" height="24" viewBox="0 0 28 24" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="megaGrad" x1="2" y1="4" x2="24" y2="18" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#1F4E38"/>
+                  <stop offset="55%" stop-color="#2E6B4F"/>
+                  <stop offset="100%" stop-color="#6B8A45"/>
+                </linearGradient>
+              </defs>
+              <path d="M21.5 3.2L10.5 8H5.5C3.8 8 2.5 9.3 2.5 11v2c0 1.7 1.3 3 3 3h1.2l1.6 4.8c.3.8 1 1.2 1.8 1.2.9 0 1.6-.8 1.4-1.7L10.4 16h.1l11 4.8c.9.4 2-.3 2-1.3V4.5c0-1-1.1-1.7-2-1.3z" fill="url(#megaGrad)"/>
+              <path d="M25.2 9.2c1.1 1.6 1.1 4 0 5.6" stroke="#2E6B4F" stroke-width="2" stroke-linecap="round"/>
             </svg>
-          </button>
-          <button class="header-icon-btn" id="notifTrackBtn" aria-label="ติดตามเรื่องแจ้ง">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            <span class="notif-badge" id="reportBadge">3</span>
-          </button>
+            <div class="brand-text-col">
+              <span class="brand-title">ฟังหน่อย</span>
+              <span class="brand-tagline">เสียงประชาชน ถึงภาครัฐ</span>
+            </div>
+          </a>
+
+          <nav class="desktop-nav" aria-label="เมนูหลัก">
+            <button class="d-nav-btn active" data-tab="home">หน้าหลัก</button>
+            <button class="d-nav-btn" data-tab="list">ปัญหาทั้งหมด</button>
+            <button class="d-nav-btn" data-tab="map">แผนที่</button>
+            <button class="d-nav-btn" data-tab="track">ติดตามเรื่อง</button>
+          </nav>
+
+          <div class="header-right">
+            <button class="desktop-report-btn" id="desktopReportBtn">+ แจ้งปัญหา</button>
+            <button class="header-icon-btn" id="notifTrackBtn" aria-label="ติดตามเรื่องแจ้ง">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span class="notif-badge" id="reportBadge">3</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -290,6 +320,8 @@ body {
       <main class="main-scroll">
         <!-- HOME VIEW -->
         <section class="tab-view active" id="view-home">
+          <div class="home-grid-layout">
+            <div class="home-main-col">
           <!-- Search Row -->
           <div class="search-row">
             <div class="search-pill">
@@ -390,7 +422,7 @@ body {
             </button>
           </div>
 
-          <!-- ปัญหา (3-column Cards matching reference) -->
+          <!-- ปัญหา -->
           <div class="section-block">
             <div class="section-head">
               <h2 class="section-title">ปัญหาที่แจ้งล่าสุด</h2>
@@ -401,24 +433,28 @@ body {
             </div>
             <div class="issues-grid" id="homeIssuesGrid"></div>
           </div>
+            </div><!-- /.home-main-col -->
 
-          <!-- แผนที่ (Interactive Live Map Section at bottom) -->
-          <div class="section-block map-home-block">
-            <div class="section-head">
-              <h2 class="section-title">แผนที่จุดแจ้งปัญหา</h2>
-              <button class="view-all-link" id="openFullMapBtn">
-                <span>ขยายแผนที่</span>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
-              </button>
-            </div>
-            <div class="home-map-card" id="homeMapCard">
-              <div id="homeLeafletMap" class="leaflet-fill" aria-label="แผนที่ประเทศไทย"></div>
-              <div class="map-overlay-bar">
-                <span class="map-legend"><i class="dot-y"></i> รอแก้ไข <i class="dot-o"></i> กำลังทำ <i class="dot-g"></i> เสร็จแล้ว</span>
-                <button class="pin-quick-btn" id="quickPinBtn">+ ปักหมุดแจ้ง</button>
+          <!-- แผนที่ (Right Column on Desktop, Below Cards on Mobile) -->
+          <div class="home-side-col">
+            <div class="section-block map-home-block">
+              <div class="section-head">
+                <h2 class="section-title">แผนที่จุดแจ้งปัญหา</h2>
+                <button class="view-all-link" id="openFullMapBtn">
+                  <span>ขยายแผนที่</span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
+                </button>
+              </div>
+              <div class="home-map-card" id="homeMapCard">
+                <div id="homeLeafletMap" class="leaflet-fill" aria-label="แผนที่ประเทศไทย"></div>
+                <div class="map-overlay-bar">
+                  <span class="map-legend"><i class="dot-y"></i> รอแก้ไข <i class="dot-o"></i> กำลังทำ <i class="dot-g"></i> เสร็จแล้ว</span>
+                  <button class="pin-quick-btn" id="quickPinBtn">+ ปักหมุดแจ้ง</button>
+                </div>
               </div>
             </div>
           </div>
+          </div><!-- /.home-grid-layout -->
         </section>
 
         <!-- ALL ISSUES LIST VIEW -->
@@ -450,6 +486,10 @@ body {
                 <button type="button" class="gps-locate-pill" id="useMyGpsBtn">ใช้พิกัดปัจจุบัน</button>
               </div>
               <div class="coord-readout" id="coordReadout">พิกัด: 13.7563° N, 100.5018° E (เขตคลองเตย กรุงเทพฯ)</div>
+              <label class="privacy-check">
+                <input type="checkbox" id="fuzzCoordsCheck" checked />
+                <span>ไม่ระบุตัวตน ปัดพิกัดสาธารณะราว 150 ม. และลบข้อมูล EXIF ในรูปอัตโนมัติ</span>
+              </label>
             </div>
 
             <div class="form-group">
@@ -534,7 +574,6 @@ body {
           <span>ติดตาม</span>
         </button>
       </nav>
-      <div class="home-indicator-wrap"><div class="home-indicator"></div></div>
 
       <!-- Issue Detail Bottom Sheet Modal -->
       <div class="modal-backdrop" id="detailModal" aria-hidden="true">
@@ -570,7 +609,9 @@ const AGENCIES = {
   safety: 'เทศกิจ / สถานีตำรวจพื้นที่'
 };
 
-const ISSUES = [
+const STORAGE_KEY = 'fangnoi_citizen_issues_v1';
+
+const DEFAULT_ISSUES = [
   {
     id: 'iss-1',
     title: 'ถนนเป็นหลุมลึก',
@@ -640,6 +681,25 @@ const ISSUES = [
     photo: './assets/issue-trash.jpg'
   }
 ];
+
+function loadIssues() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {}
+  return DEFAULT_ISSUES.map((it) => ({ ...it }));
+}
+
+function saveIssues() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ISSUES));
+  } catch {}
+}
+
+const ISSUES = loadIssues();
 
 const state = {
   category: 'all',
@@ -764,7 +824,7 @@ function renderHomeIssues() {
     return matchCat && matchQ;
   });
 
-  const shown = filtered.slice(0, 3);
+  const shown = filtered.slice(0, 4);
   if (!shown.length) {
     grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;font-size:11.5px;color:#777;">ไม่พบปัญหาในหมวดหมู่นี้</div>';
     return;
@@ -884,7 +944,7 @@ function renderTracking() {
         <span class="tl-step ${it.status === 'progress' || it.status === 'done' ? 'active' : ''}">2. กำลังแก้ไข</span>
         <span class="tl-step ${it.status === 'done' ? 'active' : ''}">3. เสร็จสิ้น</span>
       </div>
-      ${it.status !== 'done' ? `<button class="sim-gov-btn" data-advance="${it.id}">อัปเดตสถานะภาครัฐ →</button>` : ''}
+      <div class="citizen-note">${it.status === 'done' ? 'แก้ไขเสร็จสิ้นแล้ว' : 'รอหน่วยงานที่เกี่ยวข้องตรวจสอบและอัปเดตสถานะในระบบปลายทาง'}</div>
     </div>
   `).join('');
 }
@@ -895,16 +955,20 @@ function openDetailModal(id) {
   document.getElementById('detailModalContent').innerHTML = `
     <div class="row-top" style="margin-bottom:8px;">
       <div>
-        <h3 style="font-size:16px;font-weight:800;">${it.title}</h3>
+        <h3 style="font-size:17px;font-weight:700;">${it.title}</h3>
         <p class="row-meta">📍 ${it.location} (${it.lat.toFixed(4)}° N, ${it.lng.toFixed(4)}° E)</p>
       </div>
       <span class="row-badge ${it.status}">${STATUS_LABELS[it.status]}</span>
     </div>
-    ${it.photo ? `<img src="${it.photo}" alt="${it.title}" style="width:100%;height:130px;object-fit:cover;border-radius:12px;margin-bottom:10px;" />` : ''}
-    <p style="font-size:12px;color:#444;line-height:1.5;margin-bottom:10px;">${it.desc}</p>
-    <div style="background:#faf9f6;border:1px solid #efede8;border-radius:10px;padding:9px 11px;font-size:11.5px;margin-bottom:12px;">
+    ${it.photo ? `<img src="${it.photo}" alt="${it.title}" style="width:100%;height:170px;object-fit:cover;border-radius:12px;margin-bottom:10px;" />` : ''}
+    <p style="font-size:13.5px;color:#3e5045;line-height:1.55;margin-bottom:12px;">${it.desc}</p>
+    <div style="background:#f6f5f0;border:1px solid #e2dfd5;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px;">
       <div><strong>หน่วยงานรับผิดชอบ:</strong> ${it.agency}</div>
       <div style="margin-top:3px;"><strong>แจ้งเมื่อ:</strong> ${it.time} &bull; <strong>เสียงสนับสนุน:</strong> ${it.votes} คน</div>
+    </div>
+    <div class="forward-row">
+      <button type="button" class="btn-fwd-outline" id="fwdTraffyModalBtn">ส่งต่อ Traffy Fondue</button>
+      <a href="tel:1650" class="btn-fwd-outline">โทรสายด่วน 1650</a>
     </div>
     <button class="submit-gold-btn" id="closeDetailBtn">ปิดหน้าต่าง</button>
   `;
@@ -912,6 +976,12 @@ function openDetailModal(id) {
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
   document.getElementById('closeDetailBtn').addEventListener('click', closeDetailModal);
+  document.getElementById('fwdTraffyModalBtn').addEventListener('click', () => {
+    const txt = `[แจ้งจาก ฟังหน่อย] ${it.title}\nสถานที่: ${it.location} (${it.lat.toFixed(4)}, ${it.lng.toFixed(4)})\nรายละเอียด: ${it.desc}`;
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+    showToast('คัดลอกข้อมูลแล้ว กำลังเปิด Traffy Fondue');
+    window.open('https://page.line.me/traffyfondue', '_blank', 'noopener');
+  });
 }
 
 function closeDetailModal() {
@@ -923,7 +993,7 @@ function closeDetailModal() {
 function switchTab(tab) {
   document.querySelectorAll('.tab-view').forEach((v) => v.classList.remove('active'));
   document.getElementById(`view-${tab}`).classList.add('active');
-  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.nav-btn, .d-nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   if (tab === 'home') { renderHomeIssues(); renderMapPins('home'); }
   if (tab === 'list') renderAllIssuesList();
   if (tab === 'map') renderFullMap();
@@ -934,6 +1004,7 @@ function switchTab(tab) {
     }, 60);
   }
   if (tab === 'track') renderTracking();
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // Pin picker interaction (Real Leaflet Map)
@@ -976,12 +1047,20 @@ document.getElementById('formCatPills').addEventListener('click', (e) => {
 document.getElementById('issuePhotoInput').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    state.uploadedPhotoData = reader.result;
-    document.getElementById('uploadLabelText').textContent = `แนบรูปแล้ว: ${file.name}`;
+  const img = new Image();
+  const objUrl = URL.createObjectURL(file);
+  img.onload = () => {
+    const maxW = 900;
+    const scale = Math.min(1, maxW / img.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    state.uploadedPhotoData = canvas.toDataURL('image/jpeg', 0.8);
+    URL.revokeObjectURL(objUrl);
+    document.getElementById('uploadLabelText').textContent = `แนบรูปแล้ว (ลบ EXIF อัตโนมัติ): ${file.name}`;
   };
-  reader.readAsDataURL(file);
+  img.src = objUrl;
 });
 
 document.getElementById('reportForm').addEventListener('submit', (e) => {
@@ -990,15 +1069,19 @@ document.getElementById('reportForm').addEventListener('submit', (e) => {
   const desc = document.getElementById('issueDescInput').value.trim();
   if (!title || !desc) return;
 
+  const fuzzOn = document.getElementById('fuzzCoordsCheck')?.checked;
+  const pubLat = fuzzOn ? state.lat + (Math.random() - 0.5) * 0.0026 : state.lat;
+  const pubLng = fuzzOn ? state.lng + (Math.random() - 0.5) * 0.0026 : state.lng;
+
   const newIssue = {
     id: 'iss-' + Date.now(),
     title,
     category: state.formCat,
     status: 'pending',
     desc,
-    location: `พิกัด ${state.lat.toFixed(3)}, ${state.lng.toFixed(3)}`,
-    lat: state.lat,
-    lng: state.lng,
+    location: `พิกัด ${pubLat.toFixed(4)}, ${pubLng.toFixed(4)}`,
+    lat: pubLat,
+    lng: pubLng,
     pinX: state.pinX,
     pinY: state.pinY,
     votes: 1,
@@ -1009,6 +1092,7 @@ document.getElementById('reportForm').addEventListener('submit', (e) => {
   };
 
   ISSUES.unshift(newIssue);
+  saveIssues();
   state.selectedMapId = newIssue.id;
   state.uploadedPhotoData = null;
   document.getElementById('reportForm').reset();
@@ -1016,7 +1100,7 @@ document.getElementById('reportForm').addEventListener('submit', (e) => {
 
   renderTracking();
   switchTab('home');
-  showToast('ส่งเรื่องถึงภาครัฐและปักหมุดแล้ว!');
+  showToast('บันทึกและส่งเรื่องแจ้งปัญหาแล้ว!');
 });
 
 // Navigation & filters
@@ -1036,16 +1120,15 @@ document.getElementById('listStatusChips').addEventListener('click', (e) => {
   renderAllIssuesList();
 });
 
-document.querySelectorAll('.nav-btn, .nav-report-fab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.querySelectorAll('.nav-btn, .nav-report-fab, .d-nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 document.getElementById('brandHomeBtn').addEventListener('click', (e) => { e.preventDefault(); switchTab('home'); });
+document.getElementById('desktopReportBtn')?.addEventListener('click', () => switchTab('report'));
 document.getElementById('heroReportBtn').addEventListener('click', () => switchTab('report'));
 document.getElementById('quickPinBtn').addEventListener('click', () => switchTab('report'));
 document.getElementById('mapGoReportBtn').addEventListener('click', () => switchTab('report'));
 document.getElementById('viewAllIssuesBtn').addEventListener('click', () => switchTab('list'));
 document.getElementById('openFullMapBtn').addEventListener('click', () => switchTab('map'));
-document.getElementById('menuBtn').addEventListener('click', () => switchTab('list'));
 document.getElementById('notifTrackBtn').addEventListener('click', () => switchTab('track'));
-document.getElementById('profileBtn').addEventListener('click', () => switchTab('track'));
 document.getElementById('statusFilterBtn').addEventListener('click', () => switchTab('list'));
 
 document.getElementById('detailModal').addEventListener('click', (e) => {
@@ -1060,33 +1143,10 @@ document.getElementById('appShell').addEventListener('click', (e) => {
     if (it) {
       it.voted = !it.voted;
       it.votes += it.voted ? 1 : -1;
+      saveIssues();
       renderHomeIssues();
       renderAllIssuesList();
       showToast(it.voted ? 'ร่วมสนับสนุนปัญหาแล้ว' : 'ยกเลิกการสนับสนุน');
-    }
-    return;
-  }
-
-  const advBtn = e.target.closest('[data-advance]');
-  if (advBtn) {
-    const it = ISSUES.find((i) => i.id === advBtn.dataset.advance);
-    if (it) {
-      it.status = it.status === 'pending' ? 'progress' : 'done';
-      renderTracking();
-      renderHomeIssues();
-      renderMapPins('homeMapPins', false);
-      showToast(`อัปเดตสถานะเป็น "${STATUS_LABELS[it.status]}"`);
-    }
-    return;
-  }
-
-  const pinBtn = e.target.closest('[data-pin]');
-  if (pinBtn) {
-    state.selectedMapId = pinBtn.dataset.pin;
-    if (document.getElementById('view-home').classList.contains('active')) {
-      openDetailModal(pinBtn.dataset.pin);
-    } else {
-      renderFullMap();
     }
     return;
   }
