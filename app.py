@@ -42,7 +42,31 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.environ.get("PUBLIC_BASE_URL", "").startswith("https://"),
 )
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+app.json.ensure_ascii = False  # Send Thai text as UTF-8 instead of \\u escapes.
 BANGKOK = timezone(timedelta(hours=7))
+if not os.environ.get("FLASK_SECRET_KEY"):
+    app.logger.warning("FLASK_SECRET_KEY is not set; everyone is signed out whenever the server restarts.")
+
+# Behind a reverse proxy (nginx, Caddy, Render, Fly, ...), set PPNT_TRUST_PROXY to the number of proxies so
+# the real client address is used for rate limits and the real scheme and host for redirects.
+_trusted_proxies = int(os.environ.get("PPNT_TRUST_PROXY", "0") or 0)
+if _trusted_proxies > 0:
+    from werkzeug.middleware.proxy_fix import ProxyFix
+
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=_trusted_proxies, x_proto=_trusted_proxies, x_host=_trusted_proxies)
+
+
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(self), camera=(), microphone=()")
+    if os.environ.get("PUBLIC_BASE_URL", "").startswith("https://"):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    if request.path.startswith(("/api/", "/auth/")):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 SCHEMA_VERSION = "2"

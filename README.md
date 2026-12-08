@@ -92,6 +92,26 @@ Admin access means the `X-Admin-Token` header, or a signed-in account listed in 
 
 SQLite tables: `pins`, `pending_pins`, `audit_log`, `votes`, `users`, `web_sessions` and `meta`. Each change to a pin updates only that row inside a transaction, so two people editing different pins cannot overwrite each other. On first start, a database from an older version (one JSON document in `app_state`) is moved into the new tables automatically; the old row is kept as a backup.
 
+## Run in production
+
+`python app.py` uses Flask's development server; do not expose it to the internet. Use waitress, which is installed with the requirements and runs on Windows and Linux:
+
+```powershell
+waitress-serve --listen=0.0.0.0:5000 --threads=8 wsgi:app
+```
+
+Run one waitress process (it uses threads). Rate limits are kept in memory, so they reset when the server restarts.
+
+Set these in the server environment:
+
+- `FLASK_SECRET_KEY` — a long random value that stays the same; without it, everyone is signed out on each restart
+- `PUBLIC_BASE_URL` — the public `https://` origin. This also turns on secure cookies and HSTS.
+- `SUPABASE_ANON_KEY`, and `PPNT_ADMIN_EMAILS` or `PPNT_ADMIN_TOKEN`
+- `PPNT_DATABASE` — a path on persistent storage, outside the code folder
+- `PPNT_TRUST_PROXY=1` — when a reverse proxy or hosting platform sits in front of the app, so rate limits see real client addresses
+
+Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers, and API responses are not cached. Only the frontend files (`index.html`, `styles.css`, `js/`, `assets/`, `data/seedData.js`) are served; `.env`, the database and source files are not.
+
 ## Check the backend
 
 ```powershell

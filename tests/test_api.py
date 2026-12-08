@@ -91,6 +91,12 @@ class ApiTests(unittest.TestCase):
         for path in ("/", "/styles.css", "/js/app.js", "/assets/logo.jpg", "/data/seedData.js"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
 
+    def test_security_headers(self):
+        response = self.client.get("/api/health")
+        self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(response.headers["X-Frame-Options"], "DENY")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+
 
 if __name__ == "__main__":
     unittest.main()
