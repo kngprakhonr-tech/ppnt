@@ -104,8 +104,11 @@ def write_state(db, document):
     db.execute("UPDATE app_state SET document=? WHERE id=1", (json.dumps(document, ensure_ascii=False),))
 
 
+PRIVATE_PIN_KEYS = frozenset({"adminCompanyRef", "reporterId", "reporterEmail"})
+
+
 def public_pin(pin):
-    clean = {key: value for key, value in pin.items() if key != "adminCompanyRef"}
+    clean = {key: value for key, value in pin.items() if key not in PRIVATE_PIN_KEYS}
     return clean
 
 
@@ -119,10 +122,53 @@ def public_state(document):
     return {"pins": [public_pin(p) for p in document["pins"]]}
 
 
-def admin_required():
+def admin_emails():
+    raw = os.environ.get("PPNT_ADMIN_EMAILS", "")
+    return {item.strip().lower() for item in raw.split(",") if item.strip()}
+
+
+def login_required_for_writes():
+    return os.environ.get("PPNT_REQUIRE_LOGIN", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def same_origin_request():
+    """Refuse cookie-authenticated writes sent from another site's page."""
+    origin = request.headers.get("Origin")
+    if not origin:
+        return request.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none")
+    allowed = {request.host_url.rstrip("/")}
+    public_base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+    if public_base:
+        allowed.add(public_base)
+    return origin.rstrip("/") in allowed
+
+
+def user_is_admin(user):
+    if not user:
+        return False
+    email = str(user.get("email") or "").lower()
+    confirmed = user.get("email_confirmed_at") or user.get("confirmed_at")
+    return bool(email and confirmed and email in admin_emails())
+
+
+def admin_actor():
+    """Who is acting as admin: the account's email, the shared token, or None."""
     expected = os.environ.get("PPNT_ADMIN_TOKEN", "")
     supplied = request.headers.get("X-Admin-Token", "")
-    return bool(expected) and hmac.compare_digest(expected, supplied)
+    if expected and supplied and hmac.compare_digest(expected, supplied):
+        return "ผู้ดูแล (token)"
+    if not admin_emails():
+        return None
+    current = load_auth_session()
+    if current and user_is_admin(current["user"]):
+        if request.method not in ("GET", "HEAD") and not same_origin_request():
+            return None
+        return current["user"]["email"]
+    return None
+
+
+def admin_required():
+    return admin_actor() is not None
 
 
 def error(message, status):
@@ -157,7 +203,7 @@ def public_changes_only(current, proposed):
         if not valid_photo(fresh.get("photoWide", previous.get("photoWide"))) or not valid_photo(fresh.get("photoClose", previous.get("photoClose"))):
             return False
         for key, value in previous.items():
-            if key == "adminCompanyRef":
+            if key in PRIVATE_PIN_KEYS:
                 continue
             if fresh.get(key) != value:
                 if key == "views" and isinstance(fresh.get(key), int) and fresh[key] >= value:
@@ -167,7 +213,7 @@ def public_changes_only(current, proposed):
                 if key in ("photoWide", "evidenceHash", "lastUpdated"):
                     continue
                 return False
-        if any(key not in previous and key not in ("photoWide",) for key in fresh if key != "adminCompanyRef"):
+        if any(key not in previous and key not in ("photoWide",) for key in fresh if key not in PRIVATE_PIN_KEYS):
             return False
     for pin_id in set(incoming) - set(old):
         pin = incoming[pin_id]
@@ -558,7 +604,9 @@ def reset_password():
 @app.get("/auth/me")
 def auth_me():
     current = load_auth_session()
-    return jsonify({"authenticated": bool(current), "user": current["user"] if current else None})
+    user = current["user"] if current else None
+    return jsonify({"authenticated": bool(current), "user": user, "isAdmin": user_is_admin(user),
+                    "loginRequired": login_required_for_writes()})
 
 
 @app.post("/auth/logout")
@@ -599,7 +647,8 @@ def static_files(filename):
 
 @app.get("/api/health")
 def health():
-    return jsonify({"ok": True, "adminConfigured": bool(os.environ.get("PPNT_ADMIN_TOKEN"))})
+    return jsonify({"ok": True, "adminConfigured": bool(os.environ.get("PPNT_ADMIN_TOKEN") or admin_emails()),
+                    "loginRequired": login_required_for_writes()})
 
 
 @app.get("/api/state")
@@ -610,11 +659,21 @@ def get_public_state():
 @app.put("/api/state")
 def update_state():
     proposed = request.get_json(silent=True)
+    actor = admin_actor()
+    reporter = None
+    if actor is None:
+        account = load_auth_session()
+        reporter = account["user"] if account else None
+        if reporter is None and login_required_for_writes():
+            return error("Sign in to report or update a pin.", 401)
+        if reporter is not None and not same_origin_request():
+            return error("Cross-site requests are not allowed.", 403)
     with LOCK, connect() as db:
         current = read_state(db)
-        if not admin_required():
+        if actor is None:
             if not public_changes_only(current, proposed):
                 return error("This change requires admin access.", 403)
+            citizen = "ประชาชน" if reporter is None else f"ประชาชน ({reporter.get('email') or reporter.get('id')})"
             original = {p["id"]: p for p in current["pins"]}
             previous_ids = set(original)
             incoming = {p["id"]: p for p in proposed["pins"]}
@@ -625,16 +684,18 @@ def update_state():
                 fresh = incoming.get(pin_id)
                 if fresh:
                     if fresh.get("status") == "forwarded" and saved.get("status") == "reported":
-                        public_events.append(audit("ประชาชน", "ส่งต่อ Traffy Fondue", pin_id, "เปลี่ยนสถานะเป็นส่งต่อแล้ว"))
+                        public_events.append(audit(citizen, "ส่งต่อ Traffy Fondue", pin_id, "เปลี่ยนสถานะเป็นส่งต่อแล้ว"))
                     if fresh.get("evidenceHash") != saved.get("evidenceHash"):
-                        public_events.append(audit("ประชาชน", "เพิ่มภาพติดตามผล", pin_id, "เพิ่มหลักฐานภาพใหม่"))
+                        public_events.append(audit(citizen, "เพิ่มภาพติดตามผล", pin_id, "เพิ่มหลักฐานภาพใหม่"))
                     for key in ("views", "status", "photoWide", "evidenceHash", "lastUpdated"):
                         if key in fresh:
                             saved[key] = fresh[key]
                 pins.append(saved)
             for pin_id in incoming.keys() - previous_ids:
-                pin = dict(incoming[pin_id])
-                pin.pop("adminCompanyRef", None)
+                pin = {key: value for key, value in incoming[pin_id].items() if key not in PRIVATE_PIN_KEYS}
+                if reporter is not None:
+                    pin["reporterId"] = reporter.get("id")
+                    pin["reporterEmail"] = reporter.get("email")
                 if mentions_business(pin):
                     pin["adminCompanyRef"] = "ตรวจพบคำระบุธุรกิจ รอผู้ดูแลกลั่นกรอง"
                     server_held.append(pin)
@@ -645,7 +706,7 @@ def update_state():
             current["pendingQueue"] = list(old_queue.values()) + server_held
             prior_ids = previous_ids | set(old_queue)
             new_items = [p for p in current["pins"] + current["pendingQueue"] if p.get("id") not in prior_ids]
-            current["auditLog"] = public_events + [audit("ประชาชน", "ส่งรายงานใหม่", p["id"], p.get("province", "")) for p in new_items] + current["auditLog"]
+            current["auditLog"] = public_events + [audit(citizen, "ส่งรายงานใหม่", p["id"], p.get("province", "")) for p in new_items] + current["auditLog"]
         else:
             if not isinstance(proposed, dict) or not isinstance(proposed.get("pins"), list) or not isinstance(proposed.get("pendingQueue", []), list):
                 return error("Invalid state document.", 400)
@@ -659,16 +720,27 @@ def update_state():
 @app.get("/api/admin/state")
 def get_admin_state():
     if not admin_required():
-        return error("Admin access is not configured or the token is incorrect.", 401)
+        return error("Admin access is not configured, or sign in with an admin account or send the admin token.", 401)
     return jsonify(read_state())
 
 
 @app.post("/api/pins/<pin_id>/confirm")
 def confirm_pin(pin_id):
     body = request.get_json(silent=True) or {}
-    client_id = body.get("clientId", "")
-    if not isinstance(client_id, str) or not re.fullmatch(r"[A-Za-z0-9-]{20,64}", client_id):
-        return error("Invalid client ID.", 400)
+    account = load_auth_session()
+    if account:
+        if not same_origin_request():
+            return error("Cross-site requests are not allowed.", 403)
+        # One confirmation per account, whichever browser or device it comes from.
+        client_id = "user:" + str(account["user"].get("id"))
+        citizen = f"ประชาชน ({account['user'].get('email') or account['user'].get('id')})"
+    else:
+        if login_required_for_writes():
+            return error("Sign in to confirm a pin.", 401)
+        client_id = body.get("clientId", "")
+        citizen = "ประชาชน"
+        if not isinstance(client_id, str) or not re.fullmatch(r"[A-Za-z0-9-]{20,64}", client_id):
+            return error("Invalid client ID.", 400)
     with LOCK, connect() as db:
         document = read_state(db)
         pin = next((item for item in document["pins"] if item.get("id") == pin_id), None)
@@ -680,7 +752,7 @@ def confirm_pin(pin_id):
             return jsonify({"alreadyVoted": True, "pin": public_pin(pin)})
         pin["confirmations"] = int(pin.get("confirmations", 0)) + 1
         pin["lastUpdated"] = now_date()
-        document["auditLog"].insert(0, audit("ประชาชน", "ยืนยันจุดยังอยู่", pin_id, f"ยอดยืนยันรวม {pin['confirmations']}"))
+        document["auditLog"].insert(0, audit(citizen, "ยืนยันจุดยังอยู่", pin_id, f"ยอดยืนยันรวม {pin['confirmations']}"))
         write_state(db, document)
     return jsonify({"alreadyVoted": False, "pin": public_pin(pin)})
 
@@ -688,7 +760,7 @@ def confirm_pin(pin_id):
 @app.put("/api/admin/state")
 def put_admin_state():
     if not admin_required():
-        return error("Admin access is not configured or the token is incorrect.", 401)
+        return error("Admin access is not configured, or sign in with an admin account or send the admin token.", 401)
     proposed = request.get_json(silent=True)
     if not isinstance(proposed, dict) or not isinstance(proposed.get("pins"), list) or not isinstance(proposed.get("pendingQueue"), list):
         return error("Invalid state document.", 400)
@@ -701,11 +773,12 @@ def put_admin_state():
 
 @app.post("/api/admin/reset")
 def reset_demo():
-    if not admin_required():
-        return error("Admin access is not configured or the token is incorrect.", 401)
+    actor = admin_actor()
+    if actor is None:
+        return error("Admin access is not configured, or sign in with an admin account or send the admin token.", 401)
     with LOCK, connect() as db:
         db.execute("DELETE FROM votes")
-        document = {"pins": json.loads(SEED_PATH.read_text(encoding="utf-8")), "pendingQueue": [], "auditLog": [audit("ผู้ดูแล", "รีเซ็ตข้อมูล", "ทั้งหมด", "คืนค่าจุดตั้งต้น")]}
+        document = {"pins": json.loads(SEED_PATH.read_text(encoding="utf-8")), "pendingQueue": [], "auditLog": [audit(actor, "รีเซ็ตข้อมูล", "ทั้งหมด", "คืนค่าจุดตั้งต้น")]}
         write_state(db, document)
     return jsonify(document)
 

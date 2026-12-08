@@ -40,6 +40,13 @@ The email endpoints accept HTML form posts (with the page's `csrf_token`) or JSO
 
 In Supabase **Authentication → Sign In / Providers → Email**, keep Email enabled. With **Confirm email** on, a new account must click the emailed link before signing in. Allow `http://127.0.0.1:5000/auth/callback` (and your deployed `/auth/callback`) under **URL Configuration** so confirmation and reset links can return to the app. Reset links must be opened in the same browser that asked for them.
 
+## Accounts and admin roles
+
+- **Admin accounts:** set `PPNT_ADMIN_EMAILS` to a comma-separated list of emails. A signed-in account whose confirmed email is on the list can use the admin routes without the token. `PPNT_ADMIN_TOKEN` still works for scripts. Admin writes made with the sign-in cookie must come from this site (the `Origin` header is checked).
+- **Reporters:** when a signed-in person submits a pin, the server stores `reporterId` and `reporterEmail` on it. These fields appear only in the admin state, never in `GET /api/state`, and clients cannot set them. The audit log names the account.
+- **Confirmations:** a signed-in account can confirm each pin once, from any browser. Anonymous confirmations still use the browser's `clientId`.
+- **Require sign-in:** set `PPNT_REQUIRE_LOGIN=1` to refuse reports and confirmations from people who are not signed in (HTTP 401). It is off by default. `GET /api/health` and `GET /auth/me` report it as `loginRequired`; `/auth/me` also returns `isAdmin`.
+
 ## API
 
 - `GET /api/health` — server status and whether admin access is configured
