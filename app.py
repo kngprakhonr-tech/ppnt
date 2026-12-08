@@ -392,7 +392,7 @@ class AuthError(ValueError):
 
 
 def auth_config():
-    base_url = os.environ.get("SUPABASE_URL", "https://ccxnoqzwgriaqaljtqir.supabase.co").rstrip("/")
+    base_url = os.environ.get("SUPABASE_URL", "https://lvvewxadejdwfowzjpsx.supabase.co").rstrip("/")
     api_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
     return base_url, api_key
 

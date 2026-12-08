@@ -26,7 +26,7 @@ Open <http://127.0.0.1:5000/login> for the separate sign-in page. First-time Goo
 To enable Google sign-in:
 
 1. In Supabase **Authentication → Sign In / Providers → Google**, enable Google and add the OAuth Client ID and Client Secret from Google Cloud.
-2. In Google Cloud, add `https://ccxnoqzwgriaqaljtqir.supabase.co/auth/v1/callback` as an authorized redirect URI.
+2. In Google Cloud, add `https://lvvewxadejdwfowzjpsx.supabase.co/auth/v1/callback` as an authorized redirect URI.
 3. In Supabase **Authentication → URL Configuration**, allow `http://127.0.0.1:5000/auth/callback` as a redirect URL.
 4. Put the project's publishable (or legacy anon) API key in `SUPABASE_ANON_KEY` in `.env`. Set `PUBLIC_BASE_URL` to your public HTTPS origin after deployment, then allow its `/auth/callback` URL in Supabase.
 
