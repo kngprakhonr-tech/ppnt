@@ -191,6 +191,22 @@ def public_changes_only(current, proposed):
 initialize()
 
 
+EMAIL_RE = re.compile(r"[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,63}")
+PASSWORD_MIN, PASSWORD_MAX = 8, 72  # Supabase (bcrypt) ignores bytes beyond 72.
+AUTH_FLOWS = ("google", "signup", "recovery")
+LOGIN_MODES = ("signin", "signup", "forgot")
+RATE_HITS = {}
+
+
+class AuthError(ValueError):
+    """A failed Supabase Auth call, with the HTTP status and Supabase error code when known."""
+
+    def __init__(self, message, status=None, code=None):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
 def auth_config():
     base_url = os.environ.get("SUPABASE_URL", "https://zcsjwyiqpjxemlgryzgb.supabase.co").rstrip("/")
     api_key = os.environ.get("SUPABASE_ANON_KEY", "").strip()
@@ -202,19 +218,121 @@ def auth_callback_url():
     return base.rstrip("/") + url_for("auth_callback")
 
 
-def auth_json_request(path, payload, api_key, access_token=None):
+def auth_json_request(path, payload, api_key, access_token=None, method="POST"):
     base_url, _ = auth_config()
     headers = {"apikey": api_key, "Content-Type": "application/json"}
     if access_token:
         headers["Authorization"] = f"Bearer {access_token}"
     body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(base_url + path, data=body, headers=headers, method="POST")
+    req = urllib.request.Request(base_url + path, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        app.logger.warning("Supabase Auth request failed: %s", getattr(exc, "code", type(exc).__name__))
-        raise ValueError("Supabase authentication request failed.") from exc
+            raw = response.read().decode("utf-8")
+            return json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as exc:
+        code = None
+        try:
+            detail = json.loads(exc.read().decode("utf-8"))
+            code = detail.get("error_code") or detail.get("error")
+        except (ValueError, AttributeError, OSError):
+            pass
+        app.logger.warning("Supabase Auth request failed: %s %s", exc.code, code or "")
+        raise AuthError("Supabase authentication request failed.", exc.code, str(code) if code else None) from exc
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        app.logger.warning("Supabase Auth request failed: %s", type(exc).__name__)
+        raise AuthError("Supabase authentication request failed.") from exc
+
+
+def begin_pkce(flow):
+    """Store a fresh PKCE verifier and state in the session; return (challenge, callback URL)."""
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+    state = secrets.token_urlsafe(32)
+    session["oauth_state"] = state
+    session["oauth_verifier"] = verifier
+    query = {"state": state} if flow == "google" else {"state": state, "flow": flow}
+    return challenge, auth_callback_url() + "?" + urllib.parse.urlencode(query)
+
+
+def store_auth_session(token):
+    """Keep Supabase tokens server-side and give the browser only a random session id."""
+    session_id = secrets.token_urlsafe(32)
+    expires_at = int(time.time()) + int(token.get("expires_in", 3600))
+    with connect() as db:
+        db.execute("INSERT INTO web_sessions(session_id, access_token, refresh_token, expires_at, user_json) VALUES(?, ?, ?, ?, ?)",
+                   (session_id, token["access_token"], token["refresh_token"], expires_at, json.dumps(token["user"])))
+    session.clear()
+    session["auth_session_id"] = session_id
+    return session_id
+
+
+def is_complete_session(token):
+    return bool(token.get("access_token") and token.get("refresh_token") and token.get("user"))
+
+
+def csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    return session["csrf_token"]
+
+
+def csrf_ok():
+    # Cross-site pages cannot send a JSON body without a CORS preflight, which this app never grants.
+    if request.is_json:
+        return True
+    supplied = request.form.get("csrf_token", "")
+    expected = session.get("csrf_token", "")
+    return bool(expected) and hmac.compare_digest(expected, supplied)
+
+
+def rate_limited(bucket, limit, window_seconds):
+    key = (bucket, request.remote_addr or "unknown")
+    now = time.time()
+    with LOCK:
+        hits = [moment for moment in RATE_HITS.get(key, []) if now - moment < window_seconds]
+        if len(hits) >= limit:
+            RATE_HITS[key] = hits
+            return True
+        hits.append(now)
+        RATE_HITS[key] = hits
+        return False
+
+
+def auth_form():
+    data = request.get_json(silent=True) if request.is_json else request.form
+    data = data if isinstance(data, dict) or hasattr(data, "get") else {}
+    email = str(data.get("email") or "").strip().lower()
+    password = str(data.get("password") or "")
+    name = str(data.get("name") or "").strip()[:100]
+    return email, password, name
+
+
+def auth_reply(status, mode="signin", error_message="", notice="", data=None, target=None):
+    """Answer JSON clients with JSON and HTML forms with a redirect back to the right page."""
+    if request.is_json:
+        body = {"ok": not error_message}
+        if error_message:
+            body["error"] = error_message
+        if notice:
+            body["message"] = notice
+        body.update(data or {})
+        return jsonify(body), status
+    if target:
+        return redirect(target)
+    params = {"mode": mode} if mode != "signin" else {}
+    if error_message:
+        params["error"] = error_message
+    if notice:
+        params["notice"] = notice
+    return redirect(url_for("login_page", **params))
+
+
+def password_problem(password):
+    if len(password) < PASSWORD_MIN:
+        return f"Password must be at least {PASSWORD_MIN} characters."
+    if len(password.encode("utf-8")) > PASSWORD_MAX:
+        return f"Password must be at most {PASSWORD_MAX} bytes."
+    return ""
 
 
 def load_auth_session():
@@ -246,7 +364,15 @@ def load_auth_session():
 
 @app.get("/login")
 def login_page():
-    return render_template("login.html", error=request.args.get("error", ""))
+    mode = request.args.get("mode", "signin")
+    return render_template(
+        "login.html",
+        error=request.args.get("error", ""),
+        notice=request.args.get("notice", ""),
+        mode=mode if mode in LOGIN_MODES else "signin",
+        csrf_token=csrf_token(),
+        password_min=PASSWORD_MIN,
+    )
 
 
 @app.get("/auth/google")
@@ -254,12 +380,7 @@ def start_google_auth():
     _, api_key = auth_config()
     if not api_key:
         return redirect(url_for("login_page", error="Login is not configured yet. Set SUPABASE_ANON_KEY in .env."))
-    verifier = secrets.token_urlsafe(64)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
-    state = secrets.token_urlsafe(32)
-    session["oauth_state"] = state
-    session["oauth_verifier"] = verifier
-    callback = auth_callback_url() + "?" + urllib.parse.urlencode({"state": state})
+    challenge, callback = begin_pkce("google")
     params = urllib.parse.urlencode({
         "provider": "google", "redirect_to": callback,
         "code_challenge": challenge, "code_challenge_method": "s256", "apikey": api_key,
@@ -268,16 +389,119 @@ def start_google_auth():
     return redirect(f"{base_url}/auth/v1/authorize?{params}")
 
 
+@app.post("/auth/signup")
+def email_signup():
+    if not csrf_ok():
+        return auth_reply(400, "signup", "Your form expired. Please try again.")
+    _, api_key = auth_config()
+    if not api_key:
+        return auth_reply(503, "signup", "Login is not configured yet. Set SUPABASE_ANON_KEY in .env.")
+    if rate_limited("signup", 5, 600):
+        return auth_reply(429, "signup", "Too many attempts. Please wait a few minutes and try again.")
+    email, password, name = auth_form()
+    if not EMAIL_RE.fullmatch(email):
+        return auth_reply(400, "signup", "Enter a valid email address.")
+    problem = password_problem(password)
+    if problem:
+        return auth_reply(400, "signup", problem)
+    challenge, callback = begin_pkce("signup")
+    payload = {"email": email, "password": password, "code_challenge": challenge, "code_challenge_method": "s256"}
+    if name:
+        payload["data"] = {"full_name": name}
+    try:
+        result = auth_json_request("/auth/v1/signup?" + urllib.parse.urlencode({"redirect_to": callback}), payload, api_key)
+    except AuthError as exc:
+        if exc.code == "weak_password":
+            return auth_reply(400, "signup", "That password is too weak. Use a longer password that is hard to guess.")
+        if exc.code in ("user_already_exists", "email_exists"):
+            return auth_reply(409, "signin", "An account with this email already exists. Sign in instead.")
+        if exc.status == 429:
+            return auth_reply(429, "signup", "Too many attempts. Please wait a few minutes and try again.")
+        return auth_reply(502, "signup", "Could not create the account. Please try again.")
+    if is_complete_session(result):
+        store_auth_session(result)
+        return auth_reply(201, data={"user": result["user"]}, target=url_for("login_page", signed_in="1"))
+    # Email confirmation is on: Supabase sent a link. The same message is shown whether or not the
+    # address was already registered, so the form cannot be used to find out who has an account.
+    return auth_reply(202, "signin", notice="Check your email for a link to confirm your account, then sign in.")
+
+
+@app.post("/auth/login")
+def email_login():
+    if not csrf_ok():
+        return auth_reply(400, "signin", "Your form expired. Please try again.")
+    _, api_key = auth_config()
+    if not api_key:
+        return auth_reply(503, "signin", "Login is not configured yet. Set SUPABASE_ANON_KEY in .env.")
+    if rate_limited("login", 10, 600):
+        return auth_reply(429, "signin", "Too many attempts. Please wait a few minutes and try again.")
+    email, password, _ = auth_form()
+    if not EMAIL_RE.fullmatch(email) or not password:
+        return auth_reply(400, "signin", "Enter your email and password.")
+    try:
+        token = auth_json_request("/auth/v1/token?grant_type=password", {"email": email, "password": password}, api_key)
+    except AuthError as exc:
+        if exc.code == "email_not_confirmed":
+            return auth_reply(403, "signin", "Confirm your email first. Check your inbox for the link we sent.")
+        if exc.status in (400, 401, 422):
+            return auth_reply(401, "signin", "Incorrect email or password.")
+        if exc.status == 429:
+            return auth_reply(429, "signin", "Too many attempts. Please wait a few minutes and try again.")
+        return auth_reply(502, "signin", "Could not sign in right now. Please try again.")
+    if not is_complete_session(token):
+        return auth_reply(502, "signin", "The sign-in provider returned an incomplete session.")
+    store_auth_session(token)
+    return auth_reply(200, data={"user": token["user"]}, target=url_for("login_page", signed_in="1"))
+
+
+@app.post("/auth/forgot")
+def forgot_password():
+    if not csrf_ok():
+        return auth_reply(400, "forgot", "Your form expired. Please try again.")
+    _, api_key = auth_config()
+    if not api_key:
+        return auth_reply(503, "forgot", "Login is not configured yet. Set SUPABASE_ANON_KEY in .env.")
+    if rate_limited("forgot", 5, 600):
+        return auth_reply(429, "forgot", "Too many attempts. Please wait a few minutes and try again.")
+    email, _, _ = auth_form()
+    if not EMAIL_RE.fullmatch(email):
+        return auth_reply(400, "forgot", "Enter a valid email address.")
+    challenge, callback = begin_pkce("recovery")
+    try:
+        auth_json_request("/auth/v1/recover?" + urllib.parse.urlencode({"redirect_to": callback}),
+                          {"email": email, "code_challenge": challenge, "code_challenge_method": "s256"}, api_key)
+    except AuthError as exc:
+        if exc.status == 429:
+            return auth_reply(429, "forgot", "Too many attempts. Please wait a few minutes and try again.")
+        if exc.status is None or exc.status >= 500:
+            return auth_reply(502, "forgot", "Could not send the email right now. Please try again.")
+        # Any other refusal gets the normal answer, so the form does not reveal which emails have accounts.
+    return auth_reply(202, "signin", notice="If an account uses that email, we sent a link to reset the password. Open it in this browser.")
+
+
 @app.get("/auth/callback")
 def auth_callback():
+    flow = request.args.get("flow", "google")
+    flow = flow if flow in AUTH_FLOWS else "google"
     provider_error = request.args.get("error_description") or request.args.get("error")
     if provider_error:
-        return redirect(url_for("login_page", error="Google sign-in did not complete. Please try again."))
+        messages = {
+            "google": "Google sign-in did not complete. Please try again.",
+            "signup": "That confirmation link is invalid or has expired. Sign in to get a new one.",
+            "recovery": "That reset link is invalid or has expired. Ask for a new one.",
+        }
+        return redirect(url_for("login_page", error=messages[flow], **({"mode": "forgot"} if flow == "recovery" else {})))
     state = request.args.get("state", "")
     expected_state = session.pop("oauth_state", "")
     verifier = session.pop("oauth_verifier", "")
     code = request.args.get("code", "")
     if not state or not hmac.compare_digest(state, expected_state) or not verifier or not code:
+        if flow == "signup" and code:
+            # Supabase confirms the address before redirecting; the code can only be exchanged in the
+            # browser that started sign-up. In any other browser, the person just signs in.
+            return redirect(url_for("login_page", notice="Your email is confirmed. Please sign in."))
+        if flow == "recovery":
+            return redirect(url_for("login_page", mode="forgot", error="Open the reset link in the same browser where you asked for it, or ask for a new one."))
         return redirect(url_for("login_page", error="Sign-in verification failed. Please try again."))
     _, api_key = auth_config()
     if not api_key:
@@ -286,16 +510,49 @@ def auth_callback():
         token = auth_json_request("/auth/v1/token?grant_type=pkce", {"auth_code": code, "code_verifier": verifier}, api_key)
     except ValueError:
         return redirect(url_for("login_page", error="Could not finish sign-in. Please try again."))
-    if not token.get("access_token") or not token.get("refresh_token") or not token.get("user"):
+    if not is_complete_session(token):
         return redirect(url_for("login_page", error="The sign-in provider returned an incomplete session."))
-    session_id = secrets.token_urlsafe(32)
-    expires_at = int(time.time()) + int(token.get("expires_in", 3600))
-    with connect() as db:
-        db.execute("INSERT INTO web_sessions(session_id, access_token, refresh_token, expires_at, user_json) VALUES(?, ?, ?, ?, ?)",
-                   (session_id, token["access_token"], token["refresh_token"], expires_at, json.dumps(token["user"])))
-    session.clear()
-    session["auth_session_id"] = session_id
+    store_auth_session(token)
+    if flow == "recovery":
+        session["password_reset"] = True
+        return redirect(url_for("reset_password_page"))
     return redirect(url_for("login_page", signed_in="1"))
+
+
+@app.get("/reset-password")
+def reset_password_page():
+    if not session.get("password_reset") or not load_auth_session():
+        return redirect(url_for("login_page", mode="forgot", error="Your reset link has expired. Ask for a new one."))
+    return render_template("reset_password.html", error=request.args.get("error", ""),
+                           csrf_token=csrf_token(), password_min=PASSWORD_MIN)
+
+
+@app.post("/auth/reset-password")
+def reset_password():
+    if not csrf_ok():
+        return auth_reply(400, error_message="Your form expired. Please try again.",
+                          target=url_for("reset_password_page", error="Your form expired. Please try again."))
+    current = load_auth_session()
+    if not session.get("password_reset") or not current:
+        return auth_reply(401, "forgot", "Your reset link has expired. Ask for a new one.")
+    _, password, _ = auth_form()
+    problem = password_problem(password)
+    if problem:
+        return auth_reply(400, error_message=problem, target=url_for("reset_password_page", error=problem))
+    _, api_key = auth_config()
+    try:
+        auth_json_request("/auth/v1/user", {"password": password}, api_key, current["access_token"], method="PUT")
+    except AuthError as exc:
+        if exc.code == "same_password":
+            message = "Choose a password different from your old one."
+        elif exc.code == "weak_password":
+            message = "That password is too weak. Use a longer password that is hard to guess."
+        else:
+            message = "Could not change the password. Please try again."
+        return auth_reply(400 if exc.code else 502, error_message=message, target=url_for("reset_password_page", error=message))
+    session.pop("password_reset", None)
+    return auth_reply(200, notice="Your password has been changed.",
+                      target=url_for("login_page", signed_in="1", notice="Your password has been changed."))
 
 
 @app.get("/auth/me")
