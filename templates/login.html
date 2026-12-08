@@ -18,22 +18,61 @@
     .message { margin: 18px 0; padding: 12px; border-radius: 8px; background: #fff4e5; color: #704710; }
     .message.success { background: #e9f7ee; color: #235b38; }
     [hidden] { display: none !important; }
+    form { display: grid; gap: 12px; margin: 20px 0 4px; }
+    label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+    input { min-height: 44px; padding: 0 12px; border: 1px solid #cdd9d2; border-radius: 10px; font: inherit; color: inherit; }
+    input:focus { outline: 2px solid #315d4d; outline-offset: 1px; }
+    button.primary { border-color: #18352d; background: #18352d; color: #fff; }
+    button.primary:hover { background: #24493e; }
+    .divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: #7a8c85; font-size: 13px; }
+    .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid #dbe5df; }
+    .switch { margin: 8px 0 0; font-size: 14px; }
+    .switch a { color: #315d4d; }
     a.back { display: inline-block; margin-top: 24px; color: #315d4d; }
   </style>
 </head>
 <body>
   <main>
     <h1>Sign in to PPNT</h1>
-    <p>Use your Google account to sign in. Your first sign-in creates your account automatically.</p>
+    <p>Sign in with Google or with your email. Your first Google sign-in creates your account automatically.</p>
     {% if error %}<div class="message" role="alert">{{ error }}</div>{% endif %}
+    {% if notice %}<div class="message success" role="status">{{ notice }}</div>{% endif %}
     <div id="success" class="message success" role="status" hidden>You're signed in.</div>
     <div id="account" hidden></div>
-    <a id="google" class="google" href="{{ url_for('start_google_auth') }}">
-      <span class="google-mark" aria-hidden="true">G</span>
-      Continue with Google
-    </a>
     <button id="logout" type="button" hidden>Sign out</button>
-    <p class="hint">New here? No separate password is needed. Google sign-in creates your PPNT account on your first visit.</p>
+    <div id="signed-out">
+      <a id="google" class="google" href="{{ url_for('start_google_auth') }}">
+        <span class="google-mark" aria-hidden="true">G</span>
+        Continue with Google
+      </a>
+      <div class="divider">or use your email</div>
+      {% if mode == "signup" %}
+      <form method="post" action="{{ url_for('email_signup') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Name (optional)<input name="name" autocomplete="name" maxlength="100"></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password" minlength="{{ password_min }}" required></label>
+        <button class="primary" type="submit">Create account</button>
+      </form>
+      <p class="switch">Already have an account? <a href="{{ url_for('login_page') }}">Sign in</a></p>
+      {% elif mode == "forgot" %}
+      <form method="post" action="{{ url_for('forgot_password') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <button class="primary" type="submit">Send reset link</button>
+      </form>
+      <p class="switch"><a href="{{ url_for('login_page') }}">Back to sign in</a></p>
+      {% else %}
+      <form method="post" action="{{ url_for('email_login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+      <p class="switch"><a href="{{ url_for('login_page', mode='forgot') }}">Forgot your password?</a> · <a href="{{ url_for('login_page', mode='signup') }}">Create an account</a></p>
+      {% endif %}
+      <p class="hint">New here? Google sign-in creates your account automatically on your first visit, or create one with your email.</p>
+    </div>
     <a class="back" href="/">Back to the dashboard</a>
   </main>
   <script>
@@ -42,7 +81,7 @@
         const response = await fetch("{{ url_for('auth_me') }}", { credentials: "same-origin" });
         const result = await response.json();
         if (result.authenticated) {
-          document.getElementById("google").hidden = true;
+          document.getElementById("signed-out").hidden = true;
           document.getElementById("logout").hidden = false;
           const account = document.getElementById("account");
           account.textContent = result.user.email || result.user.user_metadata?.full_name || "Signed in";

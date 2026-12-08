@@ -34,10 +34,20 @@ The Flask app stores OAuth tokens in its SQLite database and gives the browser o
 
 To use a different database file, set `PPNT_DATABASE` to its path. Set `PPNT_HOST` and `PPNT_PORT` to change the bind address and port.
 
+## Email and password sign-in
+
+The email endpoints accept HTML form posts (with the page's `csrf_token`) or JSON bodies, and answer JSON requests with JSON. Supabase stores and hashes the passwords; Flask keeps only the session tokens. Each IP gets 10 sign-in attempts and 5 sign-up or reset requests per 10 minutes.
+
+In Supabase **Authentication → Sign In / Providers → Email**, keep Email enabled. With **Confirm email** on, a new account must click the emailed link before signing in. Allow `http://127.0.0.1:5000/auth/callback` (and your deployed `/auth/callback`) under **URL Configuration** so confirmation and reset links can return to the app. Reset links must be opened in the same browser that asked for them.
+
 ## API
 
 - `GET /api/health` — server status and whether admin access is configured
-- `GET /login` — separate Google sign-in/create-account page
+- `GET /login` — sign-in page: Google, or email and password (`?mode=signup` to create an account, `?mode=forgot` to reset a password)
+- `POST /auth/signup` — create an account with `email`, `password` (8–72 bytes) and optional `name`
+- `POST /auth/login` — sign in with `email` and `password`
+- `POST /auth/forgot` — email a password-reset link (same answer whether or not the email has an account)
+- `GET /reset-password`, `POST /auth/reset-password` — set a new password after opening the reset link
 - `GET /auth/me` — current Supabase user, if signed in
 - `POST /auth/logout` — clear the current session
 - `GET /api/state` — public pins, with internal company references removed
