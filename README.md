@@ -85,12 +85,27 @@ In Supabase **Authentication → Sign In / Providers → Email**, keep Email ena
 - `GET /api/me` — profile: `id`, `email`, `displayName`, `provider`, `createdAt`, `lastLoginAt`, `isAdmin`, `reportCount`
 - `PATCH /api/me` — change `displayName` (up to 100 characters; empty clears it)
 - `GET /api/me/reports` — the account's reports, each with `pending: true/false`
+- `POST /line/webhook` — LINE Messaging API webhook (see LINE bot below)
 
 Admin access means the `X-Admin-Token` header, or a signed-in account listed in `PPNT_ADMIN_EMAILS`. Errors are JSON: `{"error": "..."}`.
 
 ## Storage
 
 SQLite tables: `pins`, `pending_pins`, `audit_log`, `votes`, `users`, `web_sessions` and `meta`. Each change to a pin updates only that row inside a transaction, so two people editing different pins cannot overwrite each other. On first start, a database from an older version (one JSON document in `app_state`) is moved into the new tables automatically; the old row is kept as a backup.
+
+## LINE bot
+
+People can report a problem from LINE. The bot asks one thing at a time: photos (up to 2, JPEG) → location (LINE's location picker) → description → level → confirm. The report goes through the same checks as `POST /api/pins`; reports that name a business wait in the admin queue. Each LINE account can send 5 reports per hour. In the chat, "รายงานของฉัน" lists the account's reports and "ยกเลิก" stops a report halfway.
+
+To connect it:
+
+1. In the LINE Developers Console, create a Messaging API channel for your LINE Official Account.
+2. Set `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN` (long-lived) in the server environment. Never commit them.
+3. Set the webhook URL to `https://<your domain>/line/webhook`, turn on **Use webhook**, and press **Verify**. LINE only calls HTTPS addresses, so the app must be deployed first.
+4. In LINE Official Account Manager, turn off auto-reply messages so they do not answer on top of the bot.
+5. Optional: set `LINE_NOTIFY_STATUS=1` to push a message to the reporter when an admin changes a report's status. Push messages count against the account's monthly message quota.
+
+The webhook checks every request's `X-Line-Signature` and ignores redelivered events and group chats. A half-finished report expires after 30 minutes. Photos are stored in the database for now, like web reports.
 
 ## Run in production
 
