@@ -82,6 +82,15 @@ class ApiTests(unittest.TestCase):
         repeated = self.client.post("/api/pins/EW-2026-001/confirm", json={"clientId": client_id})
         self.assertFalse(repeated.get_json()["alreadyVoted"])
 
+    def test_private_project_files_are_not_served(self):
+        for path in ("/.env", "/.env.example", "/.git/config", "/app.py", "/README.md", "/requirements.txt",
+                     "/tests/test_api.py", "/data/private_seed_refs.json", "/data/ppnt.sqlite3",
+                     "/data/ppnt.sqlite3-wal", "/data/seed_pins.json", "/templates/login.html",
+                     "/js/../app.py", "/assets/.hidden.png"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+        for path in ("/", "/styles.css", "/js/app.js", "/assets/logo.jpg", "/data/seedData.js"):
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+
 
 if __name__ == "__main__":
     unittest.main()

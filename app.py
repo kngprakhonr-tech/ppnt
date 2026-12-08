@@ -633,10 +633,26 @@ def index():
     return send_from_directory(ROOT, "index.html")
 
 
+# Only the frontend's own files are served. Everything else in the project folder (.env, .git,
+# the SQLite database, private seed notes, tests, source code) must never be reachable over HTTP.
+PUBLIC_FILES = frozenset({"index.html", "styles.css", "data/seedData.js"})
+PUBLIC_DIRS = ("js/", "assets/")
+PUBLIC_SUFFIXES = frozenset({".js", ".css", ".jpg", ".jpeg", ".png", ".svg", ".webp", ".gif", ".ico", ".woff", ".woff2"})
+
+
+def is_public_file(filename):
+    normalized = filename.replace("\\", "/")
+    if any(part in ("", ".", "..") or part.startswith(".") for part in normalized.split("/")):
+        return False
+    if normalized in PUBLIC_FILES:
+        return True
+    return normalized.startswith(PUBLIC_DIRS) and Path(normalized).suffix.lower() in PUBLIC_SUFFIXES
+
+
 @app.get("/<path:filename>")
 def static_files(filename):
     target = (ROOT / filename).resolve()
-    if ROOT not in target.parents or not target.is_file() or target.name in {"app.py", "ppnt.sqlite3", "seed_pins.json"}:
+    if not is_public_file(filename) or ROOT not in target.parents or not target.is_file():
         return error("Not found", 404)
     if filename.replace("\\", "/") == "data/seedData.js":
         source = target.read_text(encoding="utf-8")
