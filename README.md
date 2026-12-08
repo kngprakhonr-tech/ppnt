@@ -57,11 +57,40 @@ In Supabase **Authentication → Sign In / Providers → Email**, keep Email ena
 - `GET /reset-password`, `POST /auth/reset-password` — set a new password after opening the reset link
 - `GET /auth/me` — current Supabase user, if signed in
 - `POST /auth/logout` — clear the current session
-- `GET /api/state` — public pins, with internal company references removed
-- `PUT /api/state` — save public submissions and allowed community updates; moderation changes require the admin token in `X-Admin-Token`
-- `GET /api/admin/state` — moderation queue, internal fields, and audit log (admin token required)
-- `PUT /api/admin/state` — save moderation changes (admin token required)
-- `POST /api/admin/reset` — reset the demo dataset and confirmation votes (admin token required)
+- `GET /api/state` — public pins, with internal company references and reporter fields removed
+- `PUT /api/state` — save public submissions and allowed community updates; moderation changes require admin access (still supported, but prefer the per-pin routes below)
+- `GET /api/admin/state` — moderation queue, internal fields, and audit log (admin)
+- `PUT /api/admin/state` — replace the whole dataset (admin)
+- `POST /api/admin/reset` — reset the demo dataset and confirmation votes (admin)
+
+### Pins
+
+- `GET /api/pins` — public pins, newest report first. Query: `province`, `status`, `severity`, `q` (searches id, findings and place names), `limit` (1–500, default 100), `offset`. Returns `{total, limit, offset, pins}`.
+- `GET /api/pins/<id>` — one public pin
+- `POST /api/pins` — a citizen report. Send `findings`, `province`, `district`, `subdistrict`, `village`, `lat`, `lng`, and optionally `severity`, `photoWide`, `photoClose` (JPEG data URLs) and other display fields. The server sets `id` if missing, `status`, `confidence`, `confirmations`, `views` and `lastUpdated`. Returns `201` with the pin, or `202 {id, pending: true}` when the text names a business and an admin must review it first. 10 reports per connection per 10 minutes.
+- `PATCH /api/pins/<id>` — admins may change any field except `id`. Others may only send `status: "forwarded"` for a reported pin, or a follow-up `photoWide` with `evidenceHash`.
+- `DELETE /api/pins/<id>` — remove a pin (admin)
+- `POST /api/pins/<id>/confirm` — "ฉันก็เห็น": once per account, or once per `clientId` for anonymous visitors
+- `POST /api/pins/<id>/view` — count a view; returns the new total
+
+### Moderation (admin)
+
+- `GET /api/admin/pending` — reports waiting for review
+- `POST /api/admin/pending/<id>/approve` — publish a waiting report
+- `DELETE /api/admin/pending/<id>` — reject a waiting report
+- `GET /api/admin/audit` — audit log, newest first (`limit`, `offset`)
+
+### Signed-in account
+
+- `GET /api/me` — profile: `id`, `email`, `displayName`, `provider`, `createdAt`, `lastLoginAt`, `isAdmin`, `reportCount`
+- `PATCH /api/me` — change `displayName` (up to 100 characters; empty clears it)
+- `GET /api/me/reports` — the account's reports, each with `pending: true/false`
+
+Admin access means the `X-Admin-Token` header, or a signed-in account listed in `PPNT_ADMIN_EMAILS`. Errors are JSON: `{"error": "..."}`.
+
+## Storage
+
+SQLite tables: `pins`, `pending_pins`, `audit_log`, `votes`, `users`, `web_sessions` and `meta`. Each change to a pin updates only that row inside a transaction, so two people editing different pins cannot overwrite each other. On first start, a database from an older version (one JSON document in `app_state`) is moved into the new tables automatically; the old row is kept as a backup.
 
 ## Check the backend
 
